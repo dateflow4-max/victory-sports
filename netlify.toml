@@ -1,15 +1,13 @@
-[build]
-  command = "npm run build"
-  publish = "dist"
+# This project uses TanStack Start (SSR) with Cloudflare Workers
+# For deployment, use Cloudflare Pages instead of Netlify
+# See DEPLOYMENT_CLOUDFLARE.md for instructions
 
-[build.environment]
-  NODE_VERSION = "20"
+# [build]
+#   command = "npm run build"
+#   publish = ".output/public"
 
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# [build.environment]
+#   NODE_VERSION = "20"
 
-[dev]
-  command = "npm run dev"
-  port = 3000
+# Note: This application requires a server-side runtime (Cloudflare Workers)
+# Static hosting on Netlify will not work properly.

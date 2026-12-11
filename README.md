@@ -34,5 +34,17 @@ The store ships with ten starter sample catalog items photographed on one walnut
 
 ## Deployment
 
-### Netlify
-This project is configured for Netlify deployment. Connect your repository to Netlify and it will automatically deploy using the settings in `netlify.toml`.
+### ⚠️ Important: Use Cloudflare, Not Netlify
+
+This project uses **TanStack Start** with server-side rendering and is designed for **Cloudflare Workers**, not static hosting.
+
+#### Deploy via Whop CLI (Recommended)
+```bash
+npm install
+npm run deploy
+```
+
+#### Deploy to Cloudflare Pages
+See `DEPLOYMENT_CLOUDFLARE.md` for detailed instructions.
+
+**Note:** Netlify static hosting will NOT work (you'll get 404 errors) because this app requires a server-side runtime.
