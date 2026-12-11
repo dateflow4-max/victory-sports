@@ -1,0 +1,9 @@
+# Cloudflare Pages build configuration
+# This file is auto-read by Cloudflare Pages
+
+[build]
+command = "npm run build"
+destination = ".output/public"
+
+[build.environment]
+NODE_VERSION = "20"
