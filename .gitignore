@@ -46,3 +46,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Sensitive files - required by guard.mjs
+dropship/route/manifest.json
+whop.app.json
+.env
+dropship/
