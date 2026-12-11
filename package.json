@@ -12,6 +12,7 @@
     "supplier-check": "bun scripts/supplier-check.ts",
     "generate-routes": "tsr generate",
     "build": "node scripts/guard.mjs && vite build",
+    "build:cf": "node scripts/guard.mjs && vite build",
     "guard": "node scripts/guard.mjs",
     "preview": "vite preview",
     "deploy": "whop apps deploy",
