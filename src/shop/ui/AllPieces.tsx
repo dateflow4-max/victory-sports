@@ -120,7 +120,7 @@ export function AllPieces(props: { catalog: Catalog }) {
 										<span>{piece.size ? `Size ${piece.size}` : ""}</span>
 									</span>
 									{piece.photoCount > 2 ? (
-										<span className="g-views">{piece.photoCount} photos · Extended view</span>
+										<span className="g-views">{piece.photoCount} photos</span>
 									) : null}
 								</Link>
 							</li>

@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { SHOP } from "../../custom/shop.config";
@@ -7,6 +7,7 @@ import type { Piece } from "../rack";
 import type { RackData } from "../rack.functions";
 import { BackLink } from "./Back";
 import { priceText, useAddToBag } from "./Cards";
+import { SHOE_MODELS } from "./FootwearStudio";
 import { Reviews, Signup } from "./Home";
 import { type RackEngine, startRack } from "./rack-engine";
 
@@ -184,6 +185,131 @@ const RACK_STYLES = `
 }
 .r-toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* Extended Swipeable Footwear Stage on Homepage (Zero Instructions, Zero Swipe Buttons) */
+.r-shoe-showcase {
+	width: 100%;
+	margin: 36px 0 0;
+}
+.r-shoe-showcase-head {
+	max-width: 1400px;
+	margin: 0 auto 14px;
+	padding-inline: var(--pad);
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+}
+.r-shoe-stage {
+	position: relative;
+	width: 100%;
+	min-height: clamp(320px, 50vh, 490px);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 20px var(--pad) 26px;
+	overflow: hidden;
+	background: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.13) 0%, rgba(245, 158, 11, 0.08) 32%, var(--soft) 78%);
+	border-top: 1px solid var(--line);
+	border-bottom: 1px solid var(--line);
+	touch-action: pan-y;
+	cursor: grab;
+	user-select: none;
+}
+.r-shoe-stage:active { cursor: grabbing; }
+.r-shoe-carousel {
+	position: relative;
+	width: 100%;
+	max-width: 1400px;
+	height: clamp(210px, 34vh, 330px);
+	display: grid;
+	place-items: center;
+	overflow: visible;
+}
+.r-shoe-peek {
+	position: absolute;
+	top: 50%;
+	width: clamp(120px, 18vw, 240px);
+	opacity: 0.22;
+	filter: blur(1px) grayscale(0.2);
+	pointer-events: none;
+	user-select: none;
+	transition: transform .28s cubic-bezier(.16, 1, .3, 1);
+}
+.r-shoe-peek.left { left: -2%; }
+.r-shoe-peek.right { right: -2%; }
+.r-shoe-active {
+	position: relative;
+	width: min(84vw, 620px);
+	height: clamp(190px, 32vh, 310px);
+	display: grid;
+	place-items: center;
+	will-change: transform;
+	animation: r-shoe-enter .34s cubic-bezier(.16, 1, .3, 1) both;
+}
+@keyframes r-shoe-enter {
+	from { opacity: 0; transform: scale(.93) translateY(8px); }
+	to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.r-shoe-active img {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.18));
+	user-select: none;
+	-webkit-user-drag: none;
+	pointer-events: none;
+	transition: transform .3s ease;
+}
+.r-shoe-active:hover img { transform: scale(1.03); }
+.r-shoe-pedestal {
+	position: relative;
+	width: min(76vw, 580px);
+	height: 9px;
+	border-radius: 999px;
+	background: linear-gradient(90deg, rgba(18,18,18,0.08), rgba(18,18,18,0.34), rgba(18,18,18,0.08));
+	box-shadow: 0 12px 34px 4px var(--pedestal-glow, rgba(16, 185, 129, 0.45)), 0 4px 18px rgba(245, 158, 11, 0.35);
+	margin-top: 6px;
+}
+.r-shoe-info {
+	display: flex;
+	align-items: baseline;
+	justify-content: center;
+	gap: 12px;
+	margin-top: 18px;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+.r-shoe-title {
+	font-size: clamp(15px, 1.8vw, 19px);
+	font-weight: 800;
+	letter-spacing: -.015em;
+	text-transform: uppercase;
+	color: var(--ink);
+}
+.r-shoe-price {
+	font-size: 16px;
+	font-weight: 700;
+	color: var(--ink);
+}
+.r-shoe-dots {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	margin-top: 10px;
+}
+.r-shoe-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--ink);
+	opacity: 0.2;
+	transition: opacity .2s ease, transform .2s ease;
+}
+.r-shoe-dot.on {
+	opacity: 0.9;
+	transform: scale(1.3);
+}
+
 @media (max-width: 760px) {
 	.r-root { --gh: min(clamp(200px, 44vh, 440px), 72vw); height: calc(100svh - 90px); min-height: 480px; }
 	.r-backdrop { width: min(360px, 84vw); top: 48%; opacity: 0.18; }
@@ -202,6 +328,10 @@ const RACK_STYLES = `
 	.r-root .r-nav { top: 24%; width: 44px; height: 44px; }
 	.r-close { top: 0; min-height: 44px; }
 	.r-tag { left: 70%; transform: scale(.8); }
+	.r-shoe-stage { min-height: 290px; padding: 16px var(--pad) 20px; }
+	.r-shoe-carousel { height: 180px; }
+	.r-shoe-active { width: 88vw; height: 170px; }
+	.r-shoe-peek { width: 90px; opacity: 0.16; }
 }
 @media (prefers-reduced-motion: reduce) {
 	.r-g, .r-lift, .r-lift img, .r-rack, .r-info, .r-buy, .r-card { transition-duration: .01s !important; }
@@ -226,6 +356,148 @@ function Measurements(props: { piece: Piece }) {
 				</span>
 			))}
 		</span>
+	);
+}
+
+function HomeFootwearShowcase() {
+	const navigate = useNavigate();
+	const [activeIndex, setActiveIndex] = useState(0);
+	const [dragOffset, setDragOffset] = useState(0);
+	const [isDragging, setIsDragging] = useState(false);
+	const startXRef = useRef<number | null>(null);
+	const didSwipeRef = useRef(false);
+	const wheelLockRef = useRef(0);
+
+	const activeShoe = SHOE_MODELS[activeIndex] ?? SHOE_MODELS[0];
+	const prevShoe = SHOE_MODELS[(activeIndex - 1 + SHOE_MODELS.length) % SHOE_MODELS.length];
+	const nextShoe = SHOE_MODELS[(activeIndex + 1) % SHOE_MODELS.length];
+
+	return (
+		<section className="r-shoe-showcase" aria-label="Footwear">
+			<div className="r-shoe-showcase-head" data-fade>
+				<h2 className="m-h2">Footwear</h2>
+			</div>
+			<div
+				className="r-shoe-stage"
+				data-fade
+				onPointerDown={(e) => {
+					startXRef.current = e.clientX;
+					didSwipeRef.current = false;
+					setIsDragging(true);
+					setDragOffset(0);
+					try {
+						e.currentTarget.setPointerCapture(e.pointerId);
+					} catch {}
+				}}
+				onPointerMove={(e) => {
+					if (startXRef.current === null) return;
+					const dx = e.clientX - startXRef.current;
+					if (Math.abs(dx) > 8) didSwipeRef.current = true;
+					setDragOffset(dx);
+				}}
+				onPointerUp={(e) => {
+					if (startXRef.current === null) return;
+					const dx = e.clientX - startXRef.current;
+					startXRef.current = null;
+					setIsDragging(false);
+					setDragOffset(0);
+					try {
+						e.currentTarget.releasePointerCapture(e.pointerId);
+					} catch {}
+					if (dx < -42) {
+						setActiveIndex((cur) => (cur + 1) % SHOE_MODELS.length);
+					} else if (dx > 42) {
+						setActiveIndex((cur) => (cur - 1 + SHOE_MODELS.length) % SHOE_MODELS.length);
+					}
+				}}
+				onPointerCancel={() => {
+					startXRef.current = null;
+					setIsDragging(false);
+					setDragOffset(0);
+				}}
+				onWheel={(e) => {
+					if (Math.abs(e.deltaX) > 24 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+						const now = Date.now();
+						if (now - wheelLockRef.current < 360) return;
+						wheelLockRef.current = now;
+						if (e.deltaX > 0) {
+							setActiveIndex((cur) => (cur + 1) % SHOE_MODELS.length);
+						} else {
+							setActiveIndex((cur) => (cur - 1 + SHOE_MODELS.length) % SHOE_MODELS.length);
+						}
+					}
+				}}
+				onClick={() => {
+					if (!didSwipeRef.current && activeShoe) {
+						void navigate({ to: "/footwear", search: { shoe: activeShoe.id } });
+					}
+				}}
+			>
+				<div className="r-shoe-carousel">
+					{prevShoe ? (
+						<img
+							src={prevShoe.image}
+							alt=""
+							aria-hidden="true"
+							className="r-shoe-peek left"
+							draggable={false}
+							style={{ transform: `translate3d(${dragOffset * 0.25}px, -50%, 0) scale(.84)` }}
+							referrerPolicy="no-referrer"
+						/>
+					) : null}
+
+					{activeShoe ? (
+						<div
+							key={activeShoe.id}
+							className="r-shoe-active"
+							style={{
+								transform: `translate3d(${dragOffset}px, 0, 0) rotate(${dragOffset * 0.014}deg)`,
+								transition: isDragging ? "none" : "transform .28s cubic-bezier(.16, 1, .3, 1)",
+							}}
+						>
+							<img
+								src={activeShoe.image}
+								alt={activeShoe.name}
+								draggable={false}
+								loading="lazy"
+								referrerPolicy="no-referrer"
+							/>
+						</div>
+					) : null}
+
+					{nextShoe ? (
+						<img
+							src={nextShoe.image}
+							alt=""
+							aria-hidden="true"
+							className="r-shoe-peek right"
+							draggable={false}
+							style={{ transform: `translate3d(${dragOffset * 0.25}px, -50%, 0) scale(.84)` }}
+							referrerPolicy="no-referrer"
+						/>
+					) : null}
+				</div>
+
+				<div
+					className="r-shoe-pedestal"
+					style={{ "--pedestal-glow": activeShoe?.shelfGlow } as React.CSSProperties}
+					aria-hidden="true"
+				/>
+
+				{activeShoe ? (
+					<div className="r-shoe-info">
+						<span className="r-shoe-title">{activeShoe.name}</span>
+						<span className="r-shoe-price">${activeShoe.basePrice}</span>
+					</div>
+				) : null}
+
+				<div className="r-shoe-dots" aria-hidden="true">
+					{SHOE_MODELS.map((shoe, idx) => (
+						<span key={shoe.id} className={idx === activeIndex ? "r-shoe-dot on" : "r-shoe-dot"} />
+					))}
+				</div>
+			</div>
+		</section>
 	);
 }
 
@@ -463,6 +735,7 @@ export function RackView(props: {
 
 			</div>
 			<div className="r-toast" ref={toastRef} role="status" />
+			<HomeFootwearShowcase />
 			<Reviews />
 			<Signup />
 		</>

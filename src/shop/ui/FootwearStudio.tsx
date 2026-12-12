@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCartStore } from "../../lib/cart";
 
 export type ShoeCategory = "all" | "runner" | "court" | "cleat";
@@ -235,8 +235,9 @@ const FW_STYLES = `
 	background: radial-gradient(circle at 50% 40%, rgba(16, 185, 129, 0.12) 0%, rgba(245, 158, 11, 0.08) 32%, var(--soft) 78%);
 }
 
-.fw-carousel-wrap { position: relative; width: 100%; flex: 1; min-width: 0; min-height: 0; container-type: size; display: grid; place-items: center; overflow: hidden; }
-.fw-peek { position: absolute; top: 50%; width: 20%; max-width: 240px; opacity: .22; filter: blur(1px) grayscale(0.2); pointer-events: none; }
+.fw-carousel-wrap { position: relative; width: 100%; flex: 1; min-width: 0; min-height: 0; container-type: size; display: grid; place-items: center; overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; }
+.fw-carousel-wrap:active { cursor: grabbing; }
+.fw-peek { position: absolute; top: 50%; width: 20%; max-width: 240px; opacity: .22; filter: blur(1px) grayscale(0.2); pointer-events: none; transition: transform .28s cubic-bezier(.16, 1, .3, 1); }
 .fw-peek.left { left: -4%; transform: translateY(-50%) scale(.84); }
 .fw-peek.right { right: -4%; transform: translateY(-50%) scale(.84); }
 
@@ -247,10 +248,12 @@ const FW_STYLES = `
 	display: grid;
 	place-items: center;
 	animation: fw-shoe-in .32s cubic-bezier(.16, 1, .3, 1) both;
-	cursor: pointer;
+	cursor: grab;
+	will-change: transform;
 }
+.fw-active-box:active { cursor: grabbing; }
 @keyframes fw-shoe-in { from { opacity: 0; transform: scale(.93) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
-.fw-active-img { width: 100%; height: 100%; object-fit: contain; transition: filter .22s ease, transform .3s ease; user-select: none; }
+.fw-active-img { width: 100%; height: 100%; object-fit: contain; transition: filter .22s ease, transform .3s ease; user-select: none; -webkit-user-drag: none; pointer-events: none; }
 .fw-active-box:hover .fw-active-img { transform: scale(1.03); }
 
 .fw-pedestal-bar {
@@ -328,16 +331,33 @@ const FW_STYLES = `
 }
 `;
 
-export function FootwearStudio() {
+export function FootwearStudio(props: { initialShoeId?: string }) {
 	const navigate = useNavigate();
 	const addLine = useCartStore((state) => state.addLine);
 	const openCart = useCartStore((state) => state.openCart);
 
+	const initialIdx = props.initialShoeId
+		? SHOE_MODELS.findIndex((s) => s.id === props.initialShoeId)
+		: -1;
+
 	const [category, setCategory] = useState<ShoeCategory>("all");
-	const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+	const [selectedIndex, setSelectedIndex] = useState<number | null>(initialIdx >= 0 ? initialIdx : null);
 	const [finishByShoe, setFinishByShoe] = useState<Record<string, string>>({});
 	const [size, setSize] = useState("US 10");
 	const [added, setAdded] = useState(false);
+
+	// Pointer + trackpad swipe gesture state for mobile & desktop
+	const [dragOffset, setDragOffset] = useState(0);
+	const [isDragging, setIsDragging] = useState(false);
+	const dragStartX = useRef<number | null>(null);
+	const didSwipeRef = useRef(false);
+	const wheelLockRef = useRef(0);
+
+	useEffect(() => {
+		if (!props.initialShoeId) return;
+		const idx = SHOE_MODELS.findIndex((s) => s.id === props.initialShoeId);
+		if (idx >= 0) setSelectedIndex(idx);
+	}, [props.initialShoeId]);
 
 	const visibleShoes =
 		category === "all"
@@ -501,26 +521,6 @@ export function FootwearStudio() {
 								{activeShoe.code} · {String(selectedIndex + 1).padStart(2, "0")}/{String(SHOE_MODELS.length).padStart(2, "0")}
 							</span>
 						</div>
-						<div className="fw-switch-pills">
-							<button
-								type="button"
-								className="fw-arrow-sm"
-								aria-label="Previous shoe"
-								onClick={() =>
-									setSelectedIndex((selectedIndex - 1 + SHOE_MODELS.length) % SHOE_MODELS.length)
-								}
-							>
-								‹
-							</button>
-							<button
-								type="button"
-								className="fw-arrow-sm"
-								aria-label="Next shoe"
-								onClick={() => setSelectedIndex((selectedIndex + 1) % SHOE_MODELS.length)}
-							>
-								›
-							</button>
-						</div>
 					</div>
 
 					<div className="fw-top-right">
@@ -537,16 +537,70 @@ export function FootwearStudio() {
 					</div>
 				</div>
 
-				{/* Center Stage Presentation */}
+				{/* Center Stage Presentation (Pure Swipe on Mobile & Desktop) */}
 				<div className="fw-workspace">
 					<div className="fw-stage-center">
-						<div className="fw-carousel-wrap">
+						<div
+							className="fw-carousel-wrap"
+							onPointerDown={(e) => {
+								dragStartX.current = e.clientX;
+								didSwipeRef.current = false;
+								setIsDragging(true);
+								setDragOffset(0);
+								try {
+									e.currentTarget.setPointerCapture(e.pointerId);
+								} catch {}
+							}}
+							onPointerMove={(e) => {
+								if (dragStartX.current === null) return;
+								const dx = e.clientX - dragStartX.current;
+								if (Math.abs(dx) > 8) didSwipeRef.current = true;
+								setDragOffset(dx);
+							}}
+							onPointerUp={(e) => {
+								if (dragStartX.current === null) return;
+								const dx = e.clientX - dragStartX.current;
+								dragStartX.current = null;
+								setIsDragging(false);
+								setDragOffset(0);
+								try {
+									e.currentTarget.releasePointerCapture(e.pointerId);
+								} catch {}
+								if (dx < -42) {
+									setSelectedIndex((selectedIndex + 1) % SHOE_MODELS.length);
+									setAdded(false);
+								} else if (dx > 42) {
+									setSelectedIndex((selectedIndex - 1 + SHOE_MODELS.length) % SHOE_MODELS.length);
+									setAdded(false);
+								}
+							}}
+							onPointerCancel={() => {
+								dragStartX.current = null;
+								setIsDragging(false);
+								setDragOffset(0);
+							}}
+							onWheel={(e) => {
+								if (Math.abs(e.deltaX) > 24 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+									const now = Date.now();
+									if (now - wheelLockRef.current < 360) return;
+									wheelLockRef.current = now;
+									if (e.deltaX > 0) {
+										setSelectedIndex((selectedIndex + 1) % SHOE_MODELS.length);
+									} else {
+										setSelectedIndex((selectedIndex - 1 + SHOE_MODELS.length) % SHOE_MODELS.length);
+									}
+									setAdded(false);
+								}
+							}}
+						>
 							{prevShoe ? (
 								<img
 									src={prevShoe.image}
 									alt=""
 									aria-hidden="true"
 									className="fw-peek left"
+									draggable={false}
+									style={{ transform: `translate3d(${dragOffset * 0.28}px, -50%, 0) scale(.84)` }}
 									referrerPolicy="no-referrer"
 								/>
 							) : null}
@@ -554,13 +608,19 @@ export function FootwearStudio() {
 							<div
 								key={activeShoe.id}
 								className="fw-active-box"
-								title="Click to order this shoe"
-								onClick={() => submitShoe(true)}
+								style={{
+									transform: `translate3d(${dragOffset}px, 0, 0) rotate(${dragOffset * 0.014}deg)`,
+									transition: isDragging ? "none" : "transform .28s cubic-bezier(.16, 1, .3, 1)",
+								}}
+								onClick={() => {
+									if (!didSwipeRef.current) submitShoe(true);
+								}}
 							>
 								<img
 									src={activeShoe.image}
 									alt={`${activeShoe.name} in ${activeFinish.label}`}
 									className="fw-active-img"
+									draggable={false}
 									style={{ filter: `${activeFinish.filter} drop-shadow(0 20px 28px rgba(0,0,0,0.18))` }}
 									referrerPolicy="no-referrer"
 								/>
@@ -572,6 +632,8 @@ export function FootwearStudio() {
 									alt=""
 									aria-hidden="true"
 									className="fw-peek right"
+									draggable={false}
+									style={{ transform: `translate3d(${dragOffset * 0.28}px, -50%, 0) scale(.84)` }}
 									referrerPolicy="no-referrer"
 								/>
 							) : null}

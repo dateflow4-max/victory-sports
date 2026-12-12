@@ -14,6 +14,8 @@ const SCROLL_FADE_SELECTOR = [
 	".gl-head",
 	".gl-main-box",
 	".gl-card",
+	".fw-top",
+	".fw-shelf-card",
 	".g-head",
 	".g-card",
 	".p-name",

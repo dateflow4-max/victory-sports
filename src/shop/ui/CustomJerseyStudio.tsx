@@ -562,8 +562,6 @@ const STUDIO_STYLES = `
 .cj-spot-name-in { left: 50%; top: 23%; width: 196px; height: 40px; font-size: 16px; text-transform: uppercase; }
 .cj-spot-num-in { left: 50%; top: 49%; width: 120px; height: 84px; font-size: 48px; }
 
-.cj-stage-caption { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--muted); white-space: nowrap; pointer-events: none; }
-
 /* Side Tool Buttons Rail */
 .cj-side-rail {
 	display: flex;
@@ -592,10 +590,9 @@ const STUDIO_STYLES = `
 .cj-tool-btn[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .cj-tool-sub { font-size: 11px; font-weight: 500; opacity: .7; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Entry Type Picker (Zero Scroll) */
-.cj-type-gate { flex: 1; min-height: 0; width: 100%; max-width: 1120px; margin: 0 auto; padding: 20px var(--pad); display: flex; flex-direction: column; justify-content: center; gap: 18px; overflow: hidden; }
+/* Entry Type Picker */
+.cj-type-gate { flex: 1; min-height: 0; width: 100%; max-width: 1120px; margin: 0 auto; padding: 20px var(--pad); display: flex; flex-direction: column; justify-content: center; gap: 18px; overflow-y: auto; }
 .cj-type-head h1 { font-size: clamp(24px, 3vw, 38px); font-weight: 800; text-transform: uppercase; letter-spacing: -.025em; line-height: 1.02; }
-.cj-type-head p { font-size: 14px; color: var(--body); margin-top: 6px; }
 .cj-type-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .cj-type-card {
 	display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 20px;
@@ -605,20 +602,21 @@ const STUDIO_STYLES = `
 .cj-type-card:hover { transform: translateY(-4px); border-color: var(--ink); background: var(--paper); box-shadow: 0 12px 28px rgba(0,0,0,0.08); }
 .cj-type-preview { height: 150px; display: grid; place-items: center; }
 .cj-type-preview img { max-height: 140px; max-width: 100%; object-fit: contain; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.12)); }
+.cj-type-copy { display: flex; flex-direction: column; gap: 4px; }
 .cj-type-title { font-size: 18px; font-weight: 800; color: var(--ink); line-height: 1.15; }
-.cj-type-desc { font-size: 13px; color: var(--body); line-height: 1.4; margin-top: 4px; }
 .cj-type-cta { font-size: 13px; font-weight: 700; color: var(--accent); }
 .cj-type-back { height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .cj-type-back:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
-/* Floating Popover Module Card (Strictly Zero Scrollbars) */
+/* Floating Popover Module Card (Top-Anchored Desktop, Never Clips or Squishes) */
 .cj-module-pop {
 	position: absolute;
 	right: calc(var(--pad) + 172px);
-	top: 50%;
-	transform: translateY(-50%);
-	width: min(390px, calc(100vw - 210px));
-	max-height: min(520px, calc(100% - 24px));
+	top: 12px;
+	bottom: auto;
+	transform: none;
+	width: min(390px, calc(100vw - 220px));
+	max-height: calc(100% - 24px);
 	overflow-y: auto;
 	scrollbar-width: thin;
 	background: var(--paper);
@@ -633,16 +631,8 @@ const STUDIO_STYLES = `
 	box-sizing: border-box;
 	animation: cj-pop-in .18s cubic-bezier(.16, 1, .3, 1) both;
 }
-@keyframes cj-pop-in { from { opacity: 0; transform: translate(8px, -50%) scale(.97); } to { opacity: 1; transform: translate(0, -50%) scale(1); } }
-@media (max-height: 700px) and (min-width: 861px) {
-	.cj-module-pop {
-		top: 10px;
-		bottom: 10px;
-		transform: none;
-		max-height: calc(100% - 20px);
-	}
-}
-.cj-mod-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+@keyframes cj-pop-in { from { opacity: 0; transform: translateX(10px) scale(.98); } to { opacity: 1; transform: translateX(0) scale(1); } }
+.cj-mod-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); flex: none; }
 .cj-mod-head strong { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 .cj-mod-close { height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); font-size: 12px; font-weight: 700; }
 .cj-mod-close:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -668,13 +658,13 @@ const STUDIO_STYLES = `
 
 @media (max-width: 860px) {
 	.dc .cj-viewport { height: 100%; min-height: 0; }
-	.cj-type-gate { padding: 12px var(--pad); gap: 10px; justify-content: flex-start; }
-	.cj-type-grid { grid-template-columns: 1fr; gap: 8px; flex: 1; min-height: 0; }
-	.cj-type-card { flex-direction: row; align-items: center; padding: 10px 12px; gap: 12px; }
-	.cj-type-preview { height: 64px; width: 64px; flex: none; }
-	.cj-type-preview img { max-height: 60px; }
+	.cj-type-gate { padding: 14px var(--pad) 20px; gap: 12px; justify-content: flex-start; }
+	.cj-type-grid { grid-template-columns: 1fr; gap: 10px; flex: none; }
+	.cj-type-card { flex-direction: row; align-items: center; justify-content: flex-start; padding: 12px 14px; gap: 14px; }
+	.cj-type-preview { height: 68px; width: 68px; flex: none; }
+	.cj-type-preview img { max-height: 64px; }
+	.cj-type-copy { flex: 1; min-width: 0; }
 	.cj-type-title { font-size: 15px; }
-	.cj-type-desc { font-size: 11px; }
 	.cj-topbar { padding: 6px 10px; gap: 6px; flex-wrap: nowrap; }
 	.cj-top-left { gap: 4px; flex: 1; min-width: 0; }
 	.cj-mode-pills { display: none; }
@@ -683,7 +673,6 @@ const STUDIO_STYLES = `
 	.cj-buy-pill { height: 34px; padding: 0 12px; font-size: 12px; }
 	.cj-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
 	.cj-stage-center { padding: 6px 8px; }
-	.cj-stage-caption { display: none; }
 	/* Wrap Dock on Mobile: ZERO horizontal scrolling */
 	.cj-side-rail {
 		display: flex;
@@ -707,7 +696,7 @@ const STUDIO_STYLES = `
 		top: auto;
 		transform: none;
 		width: auto;
-		max-height: calc(100svh - 130px);
+		max-height: calc(100svh - 134px);
 		overflow-y: auto;
 		scrollbar-width: thin;
 		padding: 12px;
@@ -965,11 +954,10 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 								<div className="cj-type-preview">
 									<img src="/catalog/racing-stripe-football-jersey-front.webp" alt="Pre-printed club kits" referrerPolicy="no-referrer" />
 								</div>
-								<div>
+								<div className="cj-type-copy">
 									<div className="cj-type-title">Pre-Printed Player Kits</div>
-									<p className="cj-type-desc">Pick Ronaldo #7 or store club jerseys, then customize Name, Number &amp; Size.</p>
+									<span className="cj-type-cta">Customize Print →</span>
 								</div>
-								<span className="cj-type-cta">Customize Print →</span>
 							</button>
 
 							<button
@@ -985,11 +973,10 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 								<div className="cj-type-preview">
 									<img src="/jerseys/blank-front.webp" alt="Build custom blank jersey" referrerPolicy="no-referrer" />
 								</div>
-								<div>
+								<div className="cj-type-copy">
 									<div className="cj-type-title">Build Blank Custom</div>
-									<p className="cj-type-desc">Design from scratch: colors, patterns, crest logo upload, sponsor, sleeve patch &amp; #.</p>
+									<span className="cj-type-cta">Start From Blank →</span>
 								</div>
-								<span className="cj-type-cta">Start From Blank →</span>
 							</button>
 
 							<button
@@ -999,17 +986,16 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 									setMode("team");
 									setView("front");
 									setPickedType(true);
-									setActiveModule("fit");
+									setActiveModule(null);
 								}}
 							>
 								<div className="cj-type-preview">
 									<img src="/jerseys/blank-back.webp" alt="Team squad kit builder" referrerPolicy="no-referrer" />
 								</div>
-								<div>
+								<div className="cj-type-copy">
 									<div className="cj-type-title">Team &amp; Squad Order</div>
-									<p className="cj-type-desc">Outfit your full club roster with bulk pricing (10+ kits drop to $95 each).</p>
+									<span className="cj-type-cta">Design Team Kit →</span>
 								</div>
-								<span className="cj-type-cta">Build Team Roster →</span>
 							</button>
 						</div>
 					</section>
@@ -1044,7 +1030,7 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 								aria-pressed={mode === "name-number"}
 								onClick={() => {
 									setMode("name-number");
-									setActiveModule("base");
+									setActiveModule(null);
 								}}
 							>
 								Pre-Printed
@@ -1066,7 +1052,7 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 								aria-pressed={mode === "team"}
 								onClick={() => {
 									setMode("team");
-									setActiveModule("fit");
+									setActiveModule(null);
 								}}
 							>
 								Team Kit
@@ -1124,14 +1110,14 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 							onTeamChange={setTeamName}
 							onSponsorChange={setSponsorText}
 							onPlayerNameChange={(val) => {
-								if (mode === "team") {
+								if (mode === "team" && roster.length > 0) {
 									setRoster((cur) => cur.map((r, i) => (i === 0 ? { ...r, name: val } : r)));
 								} else {
 									setPlayerName(val);
 								}
 							}}
 							onPlayerNumberChange={(val) => {
-								if (mode === "team") {
+								if (mode === "team" && roster.length > 0) {
 									setRoster((cur) => cur.map((r, i) => (i === 0 ? { ...r, number: val } : r)));
 								} else {
 									setPlayerNumber(val);
@@ -1139,11 +1125,6 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 							}}
 							onOpenModule={(m) => toggleModule(m)}
 						/>
-						<span className="cj-stage-caption">
-							{view === "back"
-								? "Click directly on Name or Number on the jersey, or use the side buttons"
-								: "Click directly on Crest, Sponsor, or Team on the jersey, or use the side buttons"}
-						</span>
 					</main>
 
 					{/* Side Action Buttons Rail (Never Requires Scrolling) */}
@@ -1471,51 +1452,53 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 								</>
 							) : (
 								<>
-									<div style={{ display: "grid", gap: 6, maxHeight: 200, overflowY: "auto" }}>
-										{roster.map((player, idx) => (
-											<div key={player.id} className="cj-roster-row">
-												<input
-													className="cj-input"
-													style={{ height: 38 }}
-													placeholder={`Player ${idx + 1}`}
-													value={player.name}
-													onChange={(e) =>
-														setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, name: e.target.value.toUpperCase() } : r)))
-													}
-												/>
-												<input
-													className="cj-input"
-													style={{ height: 38 }}
-													placeholder="#"
-													maxLength={3}
-													inputMode="numeric"
-													value={player.number}
-													onChange={(e) =>
-														setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, number: e.target.value.replace(/[^0-9]/g, "") } : r)))
-													}
-												/>
-												<select
-													className="cj-select"
-													style={{ height: 38, paddingInline: 6 }}
-													value={player.size}
-													onChange={(e) => setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, size: e.target.value } : r)))}
-												>
-													{SIZES.map((s) => (
-														<option key={s} value={s}>{s}</option>
-													))}
-												</select>
-												<button
-													type="button"
-													className="cj-chip-btn"
-													style={{ height: 38, paddingInline: 10 }}
-													disabled={roster.length <= 1}
-													onClick={() => setRoster((cur) => cur.filter((r) => r.id !== player.id))}
-												>
-													×
-												</button>
-											</div>
-										))}
-									</div>
+									{roster.length > 0 ? (
+										<div style={{ display: "grid", gap: 6, maxHeight: 200, overflowY: "auto" }}>
+											{roster.map((player, idx) => (
+												<div key={player.id} className="cj-roster-row">
+													<input
+														className="cj-input"
+														style={{ height: 38 }}
+														placeholder={`Player ${idx + 1}`}
+														value={player.name}
+														onChange={(e) =>
+															setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, name: e.target.value.toUpperCase() } : r)))
+														}
+													/>
+													<input
+														className="cj-input"
+														style={{ height: 38 }}
+														placeholder="#"
+														maxLength={3}
+														inputMode="numeric"
+														value={player.number}
+														onChange={(e) =>
+															setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, number: e.target.value.replace(/[^0-9]/g, "") } : r)))
+														}
+													/>
+													<select
+														className="cj-select"
+														style={{ height: 38, paddingInline: 6 }}
+														value={player.size}
+														onChange={(e) => setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, size: e.target.value } : r)))}
+													>
+														{SIZES.map((s) => (
+															<option key={s} value={s}>{s}</option>
+														))}
+													</select>
+													<button
+														type="button"
+														className="cj-chip-btn"
+														style={{ height: 38, paddingInline: 10 }}
+														onClick={() => setRoster((cur) => cur.filter((r) => r.id !== player.id))}
+														aria-label={`Remove ${player.name || `player ${idx + 1}`}`}
+													>
+														×
+													</button>
+												</div>
+											))}
+										</div>
+									) : null}
 									<button
 										type="button"
 										className="cj-chip-btn"
@@ -1523,8 +1506,18 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 											setRoster((cur) => [...cur, { id: `r-${Date.now()}`, name: "", number: String(cur.length + 1), size: "L", sleeve: "Short" }])
 										}
 									>
-										+ Add Player ({roster.length >= 10 ? "$95/kit active" : "10+ = $95/kit"})
+										+ Add Player ({roster.length >= 10 ? "$95/kit" : "$110/kit · 10+ = $95"})
 									</button>
+									{roster.length > 0 ? (
+										<button
+											type="button"
+											className="cj-buy-pill"
+											style={{ width: "100%", justifyContent: "center" }}
+											onClick={() => handleOrder(true)}
+										>
+											Finish &amp; Order ({roster.length} {roster.length === 1 ? "Kit" : "Kits"} · ${totalPrice}) →
+										</button>
+									) : null}
 								</>
 							)}
 							<div>
