@@ -1,6 +1,6 @@
 import { SHOP } from "../custom/shop.config";
 import { logFailure } from "../lib/checkout/order.handlers";
-import { storefrontAccountId, whopClient } from "../whop.server";
+import { hasWhopStore, storefrontAccountId, whopClient } from "../whop.server";
 
 // The promo code the store hands out: the signup's welcome code
 // (`signup.code`, its percent read from the code: "WELCOME10" is 10% off,
@@ -33,7 +33,7 @@ export async function ensurePromoCodes(): Promise<void> {
 	const now = Date.now();
 	if (allThere || now - checkedAt < AGAIN_AFTER_MS) return;
 	checkedAt = now;
-	if (import.meta.env.DEV && !process.env.WHOP_ACCOUNT_ID) return;
+	if (!hasWhopStore()) return;
 	const wanted = wantedCodes();
 	if (wanted.length === 0) {
 		allThere = true;

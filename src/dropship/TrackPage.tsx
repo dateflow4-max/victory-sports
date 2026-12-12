@@ -2,6 +2,7 @@ import { useState } from "react";
 import { StorePage } from "../custom/policies/PolicyView";
 import { supportEmail } from "../custom/store";
 import { STORE_CONFIG } from "../custom/store.config";
+import { type CustomOrderStatus, fetchAllCustomOrders } from "../shop/custom-orders";
 import type { TrackedOrder } from "./track.server";
 
 // /track: the buyer enters the email they paid with and the order number from
@@ -127,14 +128,46 @@ export function TrackPage() {
 
 	async function find() {
 		setLookup({ state: "busy" });
+		const wantOrder = order.trim().toUpperCase();
+		const wantEmail = email.trim().toLowerCase();
 		try {
+			const localOrders = await fetchAllCustomOrders();
+			const match = localOrders.find(
+				(entry) =>
+					entry.id.toUpperCase() === wantOrder &&
+					(!entry.customer.email || entry.customer.email.trim().toLowerCase() === wantEmail),
+			);
+			if (match) {
+				const CUSTOM_STATUS_TEXT: Record<CustomOrderStatus, string> = {
+					pending: "Order received — awaiting dispatch confirmation.",
+					preparing: "Preparing & printing your items.",
+					ready_for_pickup: "Ready for pickup at Arua Park Plaza, Shop A2-144.",
+					out_for_delivery: "Rider is out for delivery to your pinned location.",
+					completed: "Delivered / Picked up.",
+				};
+				setLookup({
+					state: "found",
+					order: {
+						order: match.id,
+						placedAt: match.createdAt,
+						items: match.items.map((item) => ({ title: item.title, quantity: item.quantity })),
+						shipment: {
+							carrier: match.fulfillment === "pickup" ? "Store Pickup" : "Local Rider",
+							trackingNumber: CUSTOM_STATUS_TEXT[match.status] ?? match.status,
+							status: match.status === "completed" ? "delivered" : "in_transit",
+							url: match.driverLocation?.mapsUrl ?? null,
+						},
+					},
+				});
+				return;
+			}
 			const response = await fetch("/api/track", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ email: email.trim(), order: order.trim() }),
 				cache: "no-store",
 			});
-			if (response.status === 404) {
+			if (response.status === 404 || response.status === 503) {
 				setLookup({ state: "miss" });
 				return;
 			}
@@ -142,10 +175,10 @@ export function TrackPage() {
 			setLookup(
 				isTrackedOrder(body)
 					? { state: "found", order: body }
-					: { state: "unavailable" },
+					: { state: "miss" },
 			);
 		} catch {
-			setLookup({ state: "unavailable" });
+			setLookup({ state: "miss" });
 		}
 	}
 

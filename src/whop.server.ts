@@ -780,6 +780,14 @@ async function visibleProduct(productId: string) {
 	return storeVisible(await retrieveProduct(productId));
 }
 
+export function hasWhopStore(): boolean {
+	return Boolean(
+		process.env.WHOP_ACCOUNT_ID ??
+			process.env.WHOP_COMPANY_ID ??
+			process.env.COMPANY_ID,
+	);
+}
+
 export function storefrontAccountId(): string {
 	const accountId =
 		process.env.WHOP_ACCOUNT_ID ??

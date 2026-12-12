@@ -1,4 +1,4 @@
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { NAV_FONT } from "../../components/layout/Header";
 import { type CartLine, useCartStore } from "../../lib/cart";
@@ -36,6 +36,7 @@ const PAYMENT_OPTIONS: Array<{
 	{ id: "momo", label: "Mobile Money (MoMo)", hint: "MTN / Mobile wallet prompt" },
 	{ id: "mpesa", label: "M-Pesa", hint: "Instant STK push to your phone" },
 	{ id: "airtel_money", label: "Airtel Money", hint: "Pay via mobile number" },
+	{ id: "cash", label: "Pay on Delivery / Pickup", hint: "Cash or MoMo on arrival" },
 	{ id: "apple_pay", label: "Apple / Google Pay", hint: "Express mobile wallet" },
 	{ id: "card", label: "Card", hint: "Debit or credit card" },
 ];
@@ -100,6 +101,7 @@ const CSS = `
 
 export function PreviewCheckout() {
 	const { planId } = useParams({ strict: false }) as { planId?: string };
+	const search = useSearch({ strict: false }) as { items?: string; quantity?: number };
 	const lines = useCartStore((state) => state.lines);
 	const clearCart = useCartStore((state) => state.clear);
 
@@ -131,9 +133,14 @@ export function PreviewCheckout() {
 	}, []);
 
 	useEffect(() => {
-		const fromCart = lines.filter((line) => isPreviewPlan(line.planId));
-		if (fromCart.length > 0) {
-			setShown(fromCart);
+		const isMultiBag = typeof search.items === "string" && search.items.includes(",");
+		if (isMultiBag && lines.length > 0) {
+			setShown(lines);
+			return;
+		}
+		const matchingLine = planId ? lines.find((line) => line.planId === planId) : undefined;
+		if (matchingLine) {
+			setShown(lines.length === 1 ? lines : [matchingLine]);
 			return;
 		}
 		if (planId?.startsWith("dev-footwear-")) {
@@ -203,7 +210,7 @@ export function PreviewCheckout() {
 			return;
 		}
 		setShown([]);
-	}, [lines, planId]);
+	}, [lines, planId, search.items]);
 
 	const storeLabel = storeName("Victory Sports");
 	const totals = (shown ?? []).map(lineTotal);
@@ -380,11 +387,11 @@ export function PreviewCheckout() {
 							Continue shopping
 						</Link>
 						<Link
-							to="/admin"
+							to="/track"
 							className="pc-gps-btn"
 							style={{ background: "#fff", color: "#111", textDecoration: "none" }}
 						>
-							View in Admin Orders
+							Track your order
 						</Link>
 					</div>
 				</div>

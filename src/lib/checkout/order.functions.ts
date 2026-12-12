@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import {
+	hasWhopStore,
 	missing,
 	pageRead,
 	storefrontAccountId,
@@ -80,7 +81,7 @@ export const loadOrder = createServerFn({ method: "POST" })
 		if (!currentSettings(data)) {
 			return { refused: STORE_UPDATED, updated: true };
 		}
-		if (import.meta.env.DEV && !process.env.WHOP_ACCOUNT_ID) {
+		if (!hasWhopStore()) {
 			return { refused: PAYMENTS_UNAVAILABLE };
 		}
 		try {
@@ -245,7 +246,7 @@ export const readVariantMethods = createServerFn({ method: "GET" })
 		if (!isRecord(data) || typeof data.planId !== "string") {
 			return { configuration: NO_WALLETS };
 		}
-		if (import.meta.env.DEV && !process.env.WHOP_ACCOUNT_ID) {
+		if (!hasWhopStore()) {
 			return { configuration: NO_WALLETS };
 		}
 		const [read = { failed: true }] = await planConfigurations(

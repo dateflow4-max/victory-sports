@@ -4,6 +4,7 @@ import { logFailure } from "../lib/checkout/order.handlers";
 import type { ProductView } from "../lib/variant-selection";
 import {
 	type CollectionItem,
+	hasWhopStore,
 	loadCollectionStretch,
 	loadProductView,
 	pageRead,
@@ -13,10 +14,10 @@ import { devCatalogItems, devProductMeta, devProductView } from "./dev-catalog";
 import type { ShopMeta } from "./meta";
 import { shopMeta } from "./meta";
 
-// `bun run dev` with no Whop login (no WHOP_ACCOUNT_ID): the pages show the
-// catalog the blueprint ships with (dev-catalog.ts). Never on the live store.
+// No Whop login (no WHOP_ACCOUNT_ID, e.g. local dev or standalone Netlify):
+// serve the bundled Victory Sports Hub catalog instead of throwing.
 function offline(): boolean {
-	return import.meta.env.DEV && !process.env.WHOP_ACCOUNT_ID;
+	return !hasWhopStore();
 }
 
 // The store's catalog: every visible product of the business that costs

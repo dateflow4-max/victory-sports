@@ -6,6 +6,7 @@ export type MobilePaymentProvider =
 	| "momo"
 	| "mpesa"
 	| "airtel_money"
+	| "cash"
 	| "apple_pay"
 	| "google_pay"
 	| "card";

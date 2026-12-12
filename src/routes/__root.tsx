@@ -113,9 +113,9 @@ export const Route = createRootRoute({
 			// shop: the storefront's fonts, served from the store (src/shop/styles.ts).
 			...FONT_PRELOADS.map((href) => ({ rel: "preload", href, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const })),
 			// shop: the logo's mark as the tab and home-screen icon (public/brand/).
-			{ rel: "icon", href: "/brand/favicon.svg", type: "image/svg+xml" },
-			{ rel: "icon", href: "/brand/favicon-32.png", sizes: "32x32", type: "image/png" },
-			{ rel: "apple-touch-icon", href: "/brand/apple-touch-icon.png" },
+			{ rel: "icon", href: "/brand/favicon.svg?v=2", type: "image/svg+xml" },
+			{ rel: "icon", href: "/brand/favicon-32.png?v=2", sizes: "32x32", type: "image/png" },
+			{ rel: "apple-touch-icon", href: "/brand/apple-touch-icon.png?v=2" },
 		],
 	}),
 	// dropship: the business's name, read once with the buyer's country.

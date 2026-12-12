@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { appendResponseHeader, getRequest } from "../../lib/request.server";
+import { hasWhopStore } from "../../whop.server";
 import { adminSession } from "./gate.server";
 
 export type AdminGate = {
@@ -40,7 +41,7 @@ export const loadAdminGate = createServerFn({ method: "GET" }).handler(
 		return {
 			state: session.state,
 			name: null,
-			preview: import.meta.env.DEV && session.state === "signed_out",
+			preview: (!hasWhopStore() || import.meta.env.DEV) && session.state === "signed_out",
 		};
 	},
 );

@@ -69,9 +69,9 @@ export function storeText(text: string): string {
 export function orderNextSteps(): string[] {
 	const email = supportEmail();
 	return [
-		"A receipt from Whop is on its way to your inbox. It shows your order number.",
-		`We pack your order and ship it to you. ${STORE_CONFIG.deliveryEstimate}`,
-		"There's no shipping email. Once your order ships, its tracking number shows on Track your order, where you enter the email you paid with and your order number.",
+		"Your order confirmation and order number are saved for dispatch.",
+		`We pack your order and ship or prepare it for pickup. ${STORE_CONFIG.deliveryEstimate}`,
+		"Check Track your order anytime with your email and order number for live dispatch status.",
 		email
 			? `Questions? Email ${email} with your order number.`
 			: "Questions? Use Contact us below.",

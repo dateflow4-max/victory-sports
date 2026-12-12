@@ -11,6 +11,7 @@ import {
 import { logFailure } from "../lib/checkout/order.handlers";
 import { isRecord } from "../lib/checkout/shared";
 import {
+	hasWhopStore,
 	loadProductView,
 	missing,
 	pageRead,
@@ -474,7 +475,7 @@ async function readAccount(accountId: string): Promise<KeptAccount> {
  * shown as having published nothing.
  */
 export async function loadPolicy(slug: PolicySlug): Promise<PolicyPage> {
-	if (import.meta.env.DEV && !process.env.WHOP_ACCOUNT_ID) {
+	if (!hasWhopStore()) {
 		return { slug, businessName: null, published: null };
 	}
 	try {
@@ -503,7 +504,7 @@ let nameKept: { account: string; until: number; name: string | null } | null = n
 export async function shownStoreName(): Promise<string | null> {
 	const configured = STORE_CONFIG.name.trim();
 	if (configured) return configured;
-	if (import.meta.env.DEV && !process.env.WHOP_ACCOUNT_ID) return null;
+	if (!hasWhopStore()) return null;
 	const accountId = storefrontAccountId();
 	const now = Date.now();
 	if (nameKept?.account === accountId && nameKept.until > now) return nameKept.name;

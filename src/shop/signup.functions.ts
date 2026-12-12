@@ -3,7 +3,7 @@ import { getRequest } from "../lib/request.server";
 import { SHOP } from "../custom/shop.config";
 import { sameOrigin } from "../dropship/admin/gate.server";
 import { logFailure } from "../lib/checkout/order.handlers";
-import { storefrontAccountId, whopClient } from "../whop.server";
+import { hasWhopStore, storefrontAccountId, whopClient } from "../whop.server";
 
 // The home page's email signup. It saves the email as a `lead` event on the
 // store's Whop business (the owner sees it on whop.com, Dashboard, Events,
@@ -32,8 +32,8 @@ export const signUp = createServerFn({ method: "POST" })
 		if (!sameOrigin(request)) return { ok: false, reason: "failed" };
 		const own = new URL(request.url).origin;
 		const page = data.page && data.page.startsWith(own) ? data.page : own;
-		// `bun run dev` with no Whop login has no business to save to.
-		if (import.meta.env.DEV && !process.env.WHOP_ACCOUNT_ID) return { ok: true, code: SHOP.signup.code };
+		// Without a Whop business (e.g. standalone Netlify/local), return the welcome code directly.
+		if (!hasWhopStore()) return { ok: true, code: SHOP.signup.code };
 		try {
 			await whopClient({ timeoutInSeconds: 8, maxRetries: 1 }).events.create({
 				account_id: storefrontAccountId(),

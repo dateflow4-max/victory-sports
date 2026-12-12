@@ -33,7 +33,7 @@ export const STORE_CONFIG = {
 	// uses for the app and the business (AGENTS.md, "Make it yours"). An
 	// empty `mark` shows the name alone.
 	logo: {
-		mark: '<circle cx="50" cy="51" r="31" fill="none" stroke="currentColor" stroke-width="5"/><path d="M43 37a7 7 0 1 1 7 7v5l20 17H30l20-17" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>',
+		mark: '<circle cx="50" cy="50" r="46" fill="#060709" stroke="#00E699" stroke-width="3"/><path d="M 8 31 L 20 31 L 36 58 L 29 68 Z" fill="#FFFFFF"/><path d="M 92 31 L 80 31 L 64 58 L 71 68 Z" fill="#FFFFFF"/><path d="M 25 31 L 78 31 L 61 57 L 56 48 L 63 39 L 41 39 L 69 68 L 50 94 L 34 74 L 42 64 L 50 76 L 56 68 Z" fill="#FF8C00"/>',
 		lowercase: true,
 		// A two-word name sets on two lines in the header and footer.
 		stacked: true,
