@@ -4,7 +4,8 @@ import { useCartStore } from "../../lib/cart";
 import { devCatalogItems } from "../dev-catalog";
 
 export type StudioMode = "name-number" | "custom-build" | "team";
-type StepId = "kit" | "colors" | "crest" | "identity" | "fit" | "roster" | "review";
+type SectionId = "kit" | "colors" | "crest" | "identity" | "fit" | "roster";
+type StudioPhase = "choose-type" | "onboarding" | "control-panel";
 type JerseyView = "front" | "back";
 type PatternKind = "solid" | "center-panel" | "stripes" | "sash" | "hoops";
 type CrestKind = "victory" | "portugal" | "crown" | "star" | "custom";
@@ -12,34 +13,52 @@ type SleevePatch = "none" | "champion" | "league" | "captain";
 type FontStyle = "block" | "heritage" | "modern";
 type InlineEditField = "name" | "number" | "sponsor" | "team" | null;
 
-type StepDef = {
-	id: StepId;
-	label: string;
-	heading: string;
-	defaultView?: JerseyView;
+type OnboardingStepDef = {
+	id: SectionId;
+	shortLabel: string;
+	prompt: string;
+	defaultView: JerseyView;
 };
 
-const STEP_FLOWS: Record<StudioMode, StepDef[]> = {
+const ONBOARDING_FLOWS: Record<StudioMode, OnboardingStepDef[]> = {
 	"name-number": [
-		{ id: "kit", label: "Kit", heading: "Choose Your Kit", defaultView: "front" },
-		{ id: "identity", label: "Name & #", heading: "Name & Number", defaultView: "back" },
-		{ id: "fit", label: "Size", heading: "Select Size", defaultView: "back" },
-		{ id: "review", label: "Finish", heading: "Review & Order", defaultView: "back" },
+		{ id: "kit", shortLabel: "Kit", prompt: "First, pick your pre-printed kit", defaultView: "front" },
+		{ id: "identity", shortLabel: "Name & #", prompt: "Now add your name and squad number", defaultView: "back" },
+		{ id: "fit", shortLabel: "Size", prompt: "Finally, choose your match fit size", defaultView: "back" },
 	],
 	"custom-build": [
-		{ id: "kit", label: "Base", heading: "Choose Starter Base", defaultView: "front" },
-		{ id: "colors", label: "Colors", heading: "Colors & Pattern", defaultView: "front" },
-		{ id: "crest", label: "Crest", heading: "Crest & Sponsor", defaultView: "front" },
-		{ id: "identity", label: "Name & #", heading: "Back Name & Number", defaultView: "back" },
-		{ id: "fit", label: "Size", heading: "Size & Sleeve Cut", defaultView: "front" },
-		{ id: "review", label: "Finish", heading: "Review & Order" },
+		{ id: "kit", shortLabel: "Starter", prompt: "First, pick your starter jersey base", defaultView: "front" },
+		{ id: "colors", shortLabel: "Colors", prompt: "Choose your colors and kit pattern", defaultView: "front" },
+		{ id: "crest", shortLabel: "Crest", prompt: "Add your club crest and chest sponsor", defaultView: "front" },
+		{ id: "identity", shortLabel: "Name & #", prompt: "Add back player name and number", defaultView: "back" },
+		{ id: "fit", shortLabel: "Size", prompt: "Pick your size and sleeve cut", defaultView: "front" },
 	],
 	team: [
-		{ id: "kit", label: "Base", heading: "Team Starter Base", defaultView: "front" },
-		{ id: "colors", label: "Colors", heading: "Team Colors & Pattern", defaultView: "front" },
-		{ id: "crest", label: "Crest", heading: "Club Crest & Sponsor", defaultView: "front" },
-		{ id: "roster", label: "Roster", heading: "Build Squad Roster", defaultView: "back" },
-		{ id: "review", label: "Finish", heading: "Review Team Order" },
+		{ id: "kit", shortLabel: "Base", prompt: "First, pick your team starter kit", defaultView: "front" },
+		{ id: "colors", shortLabel: "Colors", prompt: "Pick your team colors and pattern", defaultView: "front" },
+		{ id: "crest", shortLabel: "Crest", prompt: "Set your club name, crest, and sponsor", defaultView: "front" },
+		{ id: "roster", shortLabel: "Roster", prompt: "Add your squad players and numbers", defaultView: "back" },
+	],
+};
+
+const PANEL_TABS: Record<StudioMode, Array<{ id: SectionId; label: string; view?: JerseyView }>> = {
+	"name-number": [
+		{ id: "kit", label: "Kit", view: "front" },
+		{ id: "identity", label: "Name & #", view: "back" },
+		{ id: "fit", label: "Size", view: "back" },
+	],
+	"custom-build": [
+		{ id: "kit", label: "Base", view: "front" },
+		{ id: "colors", label: "Colors", view: "front" },
+		{ id: "crest", label: "Crest", view: "front" },
+		{ id: "identity", label: "Name & #", view: "back" },
+		{ id: "fit", label: "Size", view: "front" },
+	],
+	team: [
+		{ id: "kit", label: "Base", view: "front" },
+		{ id: "colors", label: "Colors", view: "front" },
+		{ id: "crest", label: "Crest", view: "front" },
+		{ id: "roster", label: "Roster", view: "back" },
 	],
 };
 
@@ -312,15 +331,17 @@ function RealPhotoJerseyStage(props: {
 	frontMiniNumber: boolean;
 	sleeveStyle: "Short" | "Long";
 	readOnlyFront: boolean;
+	interactive?: boolean;
 	editingField: InlineEditField;
 	onStartInlineEdit: (field: InlineEditField) => void;
 	onTeamChange: (val: string) => void;
 	onSponsorChange: (val: string) => void;
 	onPlayerNameChange: (val: string) => void;
 	onPlayerNumberChange: (val: string) => void;
-	onJumpToStep: (step: StepId) => void;
+	onSelectSection: (section: SectionId) => void;
 }) {
 	const isLockedPhotoFront = props.view === "front" && props.usePreprintedFrontPhoto;
+	const interactive = props.interactive !== false;
 	const autoInk = contrastInk(props.primaryColor);
 	const resolvedPrintInk = props.printColor === "auto" ? autoInk : props.printColor;
 	const strokeInk = resolvedPrintInk === "#161514" ? "#FFFFFF" : "#111111";
@@ -583,14 +604,14 @@ function RealPhotoJerseyStage(props: {
 				</g>
 			</svg>
 
-			{props.view === "front" && !props.readOnlyFront ? (
+			{interactive && props.view === "front" && !props.readOnlyFront ? (
 				<div className="cj-overlay-layer">
 					<button
 						type="button"
 						className="cj-hotspot cj-spot-crest"
 						onClick={(e) => {
 							e.stopPropagation();
-							props.onJumpToStep("crest");
+							props.onSelectSection("crest");
 						}}
 						title="Click to edit crest"
 					/>
@@ -650,7 +671,7 @@ function RealPhotoJerseyStage(props: {
 				</div>
 			) : null}
 
-			{props.view === "back" ? (
+			{interactive && props.view === "back" ? (
 				<div className="cj-overlay-layer">
 					{props.editingField === "name" ? (
 						<input
@@ -733,6 +754,156 @@ const STUDIO_STYLES = `
 	background: var(--paper);
 }
 
+/* Entry Category Picker */
+.cj-type-gate { flex: 1; min-height: 0; width: 100%; max-width: 1120px; margin: 0 auto; padding: 20px var(--pad); display: flex; flex-direction: column; justify-content: center; gap: 18px; overflow-y: auto; }
+.cj-type-head h1 { font-size: clamp(24px, 3vw, 38px); font-weight: 800; text-transform: uppercase; letter-spacing: -.025em; line-height: 1.02; }
+.cj-type-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.cj-type-card {
+	display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 20px;
+	border: 1px solid var(--line); border-radius: 14px; background: var(--soft); text-align: left;
+	transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+.cj-type-card:hover { transform: translateY(-4px); border-color: var(--ink); background: var(--paper); box-shadow: 0 12px 28px rgba(0,0,0,0.08); }
+.cj-type-preview { height: 150px; display: grid; place-items: center; }
+.cj-type-preview img { max-height: 140px; max-width: 100%; object-fit: contain; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.12)); }
+.cj-type-preview .cj-garment-box { width: 122px; height: 138px; pointer-events: none; }
+.cj-type-copy { display: flex; flex-direction: column; gap: 4px; }
+.cj-type-title { font-size: 18px; font-weight: 800; color: var(--ink); line-height: 1.15; }
+.cj-type-cta { font-size: 13px; font-weight: 700; color: var(--accent); }
+
+/* Phase 2: Dedicated Guided Onboarding Modal (Before Showing Control Panel) */
+.cj-onboard-backdrop {
+	flex: 1;
+	min-height: 0;
+	display: grid;
+	place-items: center;
+	padding: 20px var(--pad);
+	background: radial-gradient(circle at 50% 40%, rgba(16, 185, 129, 0.08) 0%, rgba(34, 54, 255, 0.04) 48%, var(--soft) 100%);
+	overflow: hidden;
+}
+.cj-onboard-modal {
+	width: min(980px, 100%);
+	height: min(640px, 100%);
+	max-height: 100%;
+	background: var(--paper);
+	border: 1px solid var(--ink);
+	border-radius: 16px;
+	box-shadow: 0 24px 64px rgba(0,0,0,0.16);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+	overflow: hidden;
+	animation: cj-modal-in .22s cubic-bezier(.16, 1, .3, 1) both;
+}
+@keyframes cj-modal-in {
+	from { opacity: 0; transform: translateY(10px) scale(0.985); }
+	to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.cj-onboard-stage {
+	container-type: size;
+	position: relative;
+	display: grid;
+	place-items: center;
+	padding: 20px;
+	background: radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.09) 0%, rgba(245, 158, 11, 0.05) 38%, var(--soft) 80%);
+	border-right: 1px solid var(--line);
+	min-height: 0;
+}
+.cj-onboard-stage .cj-garment-box {
+	height: min(92cqh, calc(92cqw * 1.14));
+	width: min(92cqw, calc(92cqh / 1.14));
+}
+.cj-onboard-flip {
+	position: absolute;
+	bottom: 12px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 6;
+	background: var(--paper);
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	padding: 3px;
+	display: inline-flex;
+	gap: 2px;
+	box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+.cj-onboard-side {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	min-width: 0;
+	background: var(--paper);
+}
+.cj-onboard-top {
+	padding: 16px 22px 14px;
+	border-bottom: 1px solid var(--line);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	flex: none;
+}
+.cj-onboard-bar {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+}
+.cj-onboard-step-num {
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--accent);
+	font-variant-numeric: tabular-nums;
+}
+.cj-onboard-skip {
+	border: 0;
+	background: none;
+	padding: 4px 6px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--muted);
+	cursor: pointer;
+}
+.cj-onboard-skip:hover { color: var(--ink); text-decoration: underline; }
+.cj-progress-track {
+	display: grid;
+	grid-template-columns: repeat(var(--steps, 4), minmax(0, 1fr));
+	gap: 5px;
+}
+.cj-progress-seg {
+	height: 4px;
+	border-radius: 999px;
+	background: var(--line);
+	transition: background .2s;
+}
+.cj-progress-seg.active { background: var(--accent); }
+.cj-progress-seg.done { background: var(--ink); }
+.cj-onboard-prompt {
+	font-size: clamp(18px, 2vw, 22px);
+	font-weight: 800;
+	letter-spacing: -.015em;
+	line-height: 1.18;
+	color: var(--ink);
+}
+.cj-onboard-body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	padding: 18px 22px;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+.cj-onboard-foot {
+	padding: 12px 22px 16px;
+	border-top: 1px solid var(--line);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex: none;
+}
+
+/* Phase 3: Full Studio Control Panel (Shown After Onboarding) */
 .cj-topbar {
 	display: flex;
 	justify-content: space-between;
@@ -745,28 +916,29 @@ const STUDIO_STYLES = `
 	flex: none;
 }
 .cj-top-left, .cj-top-right { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.cj-type-back { height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.cj-type-back:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .cj-mode-pills { display: inline-flex; gap: 3px; padding: 3px; background: var(--soft); border-radius: 8px; border: 1px solid var(--line); }
 .cj-mode-pill { height: 32px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .cj-mode-pill[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
 .cj-view-toggle { display: inline-flex; gap: 3px; padding: 3px; background: var(--soft); border-radius: 8px; border: 1px solid var(--line); }
-.cj-view-btn { height: 32px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.cj-view-btn { height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .cj-view-btn[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
 
-.cj-price-tag {
-	font-size: 14px;
-	font-weight: 700;
-	font-variant-numeric: tabular-nums;
-	color: var(--ink);
-	white-space: nowrap;
+.cj-buy-pill {
+	display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 16px;
+	border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink) !important;
+	font-size: 13px; font-weight: 700; white-space: nowrap;
 }
+.cj-buy-pill:hover { background: var(--ink); }
+.cj-buy-pill:disabled { opacity: .45; cursor: not-allowed; }
 .cj-bag-pill {
-	height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
+	height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
 	background: var(--paper); font-size: 13px; font-weight: 600; white-space: nowrap;
 }
 .cj-bag-pill:hover { border-color: var(--ink); background: var(--ink); color: var(--paper); }
 
-/* Split Workspace: Live Jersey Stage + Docked Onboarding Step Panel */
 .cj-workspace {
 	position: relative;
 	flex: 1;
@@ -774,7 +946,7 @@ const STUDIO_STYLES = `
 	min-width: 0;
 	width: 100%;
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 430px;
+	grid-template-columns: minmax(0, 1fr) 410px;
 	overflow: hidden;
 }
 .cj-stage-center {
@@ -790,7 +962,6 @@ const STUDIO_STYLES = `
 	overflow: hidden;
 	background: radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.08) 0%, rgba(245, 158, 11, 0.05) 35%, transparent 72%);
 }
-
 .cj-garment-box {
 	position: relative;
 	width: 100%;
@@ -813,7 +984,6 @@ const STUDIO_STYLES = `
 	padding: 0; transform: translate(-50%, -50%); transition: border-color .15s, background .15s;
 }
 .cj-hotspot:hover { border-color: var(--accent); background: rgba(34, 54, 255, 0.08); cursor: pointer; }
-
 .cj-spot-crest { left: 62.4%; top: 30.5%; width: 13%; height: 11%; }
 .cj-spot-mini-num { left: 36.6%; top: 30.5%; width: 11%; height: 8%; }
 .cj-spot-team { left: 50%; top: 36.5%; width: 42%; height: 5.5%; }
@@ -831,8 +1001,8 @@ const STUDIO_STYLES = `
 .cj-spot-name-in { left: 50%; top: 24%; width: 196px; height: 40px; font-size: 16px; text-transform: uppercase; }
 .cj-spot-num-in { left: 50%; top: 53%; width: 120px; height: 84px; font-size: 48px; }
 
-/* Docked Step-by-Step Guided Panel */
-.cj-step-panel {
+/* Docked Control Panel */
+.cj-control-panel {
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
@@ -840,98 +1010,76 @@ const STUDIO_STYLES = `
 	background: var(--paper);
 	z-index: 10;
 }
-.cj-step-head {
-	padding: 16px 20px 14px;
+.cj-panel-head {
+	padding: 12px 18px;
 	border-bottom: 1px solid var(--line);
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
+	gap: 8px;
 	flex: none;
 }
-.cj-step-pills {
+.cj-panel-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+}
+.cj-panel-top strong {
+	font-size: 14px;
+	font-weight: 800;
+	letter-spacing: -.01em;
+}
+.cj-panel-tabs {
 	display: flex;
 	gap: 4px;
 	overflow-x: auto;
 	scrollbar-width: none;
 }
-.cj-step-pills::-webkit-scrollbar { display: none; }
-.cj-step-pill {
+.cj-panel-tabs::-webkit-scrollbar { display: none; }
+.cj-panel-tab {
 	flex: 1 0 auto;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 5px;
-	height: 30px;
-	padding: 0 9px;
+	height: 32px;
+	padding: 0 11px;
 	border-radius: 7px;
 	border: 1px solid var(--line);
 	background: var(--soft);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 600;
 	color: var(--muted);
 	white-space: nowrap;
-	font-variant-numeric: tabular-nums;
-	transition: background .15s, color .15s, border-color .15s;
 }
-.cj-step-pill:hover { border-color: var(--ink); color: var(--ink); }
-.cj-step-pill[aria-current="step"] {
+.cj-panel-tab[aria-selected="true"] {
 	background: var(--ink);
 	border-color: var(--ink);
 	color: var(--paper);
 }
-.cj-step-pill.done {
-	background: var(--paper);
-	border-color: var(--ink);
-	color: var(--ink);
-}
-.cj-step-title-row {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 12px;
-}
-.cj-step-title {
-	font-size: 18px;
-	font-weight: 700;
-	letter-spacing: -.015em;
-	color: var(--ink);
-}
-.cj-step-counter {
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--muted);
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-}
-
-.cj-step-body {
+.cj-panel-body {
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
 	scrollbar-width: thin;
-	padding: 18px 20px;
+	padding: 16px 18px;
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
+	gap: 14px;
+}
+.cj-panel-foot {
+	padding: 12px 18px 14px;
+	border-top: 1px solid var(--line);
+	background: var(--paper);
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 8px;
+	flex: none;
 }
 
+/* Shared Form & Selector Controls */
 .cj-field-label {
 	display: block;
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--muted);
 	margin-bottom: 6px;
-}
-
-.cj-step-foot {
-	padding: 12px 20px 14px;
-	border-top: 1px solid var(--line);
-	background: var(--paper);
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-	flex: none;
 }
 .cj-btn-back {
 	height: 44px;
@@ -951,76 +1099,13 @@ const STUDIO_STYLES = `
 	padding: 0 20px;
 	border-radius: 999px;
 	border: 0;
-	background: var(--ink);
-	color: var(--paper);
-	font-size: 14px;
-	font-weight: 700;
-	white-space: nowrap;
-	transition: background .15s;
-}
-.cj-btn-next:hover { background: var(--accent); color: var(--accent-ink); }
-.cj-btn-order {
-	flex: 1;
-	height: 44px;
-	padding: 0 20px;
-	border-radius: 999px;
-	border: 0;
 	background: var(--accent);
 	color: var(--accent-ink);
 	font-size: 14px;
 	font-weight: 700;
 	white-space: nowrap;
 }
-.cj-btn-order:hover { background: var(--ink); }
-.cj-btn-order:disabled { opacity: .45; cursor: not-allowed; }
-
-/* Summary Review List */
-.cj-summary {
-	border: 1px solid var(--line);
-	border-radius: 10px;
-	background: var(--soft);
-	padding: 14px;
-	display: grid;
-	gap: 10px;
-}
-.cj-sum-row {
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-	gap: 12px;
-	font-size: 13px;
-}
-.cj-sum-row span { color: var(--muted); }
-.cj-sum-row strong { font-weight: 600; color: var(--ink); text-align: right; }
-.cj-sum-total {
-	padding-top: 10px;
-	border-top: 1px solid var(--line);
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-	font-size: 16px;
-	font-weight: 700;
-	font-variant-numeric: tabular-nums;
-}
-
-/* Entry Type Picker */
-.cj-type-gate { flex: 1; min-height: 0; width: 100%; max-width: 1120px; margin: 0 auto; padding: 20px var(--pad); display: flex; flex-direction: column; justify-content: center; gap: 18px; overflow-y: auto; }
-.cj-type-head h1 { font-size: clamp(24px, 3vw, 38px); font-weight: 800; text-transform: uppercase; letter-spacing: -.025em; line-height: 1.02; }
-.cj-type-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.cj-type-card {
-	display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 20px;
-	border: 1px solid var(--line); border-radius: 14px; background: var(--soft); text-align: left;
-	transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
-}
-.cj-type-card:hover { transform: translateY(-4px); border-color: var(--ink); background: var(--paper); box-shadow: 0 12px 28px rgba(0,0,0,0.08); }
-.cj-type-preview { height: 150px; display: grid; place-items: center; }
-.cj-type-preview img { max-height: 140px; max-width: 100%; object-fit: contain; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.12)); }
-.cj-type-preview .cj-garment-box { width: 122px; height: 138px; pointer-events: none; }
-.cj-type-copy { display: flex; flex-direction: column; gap: 4px; }
-.cj-type-title { font-size: 18px; font-weight: 800; color: var(--ink); line-height: 1.15; }
-.cj-type-cta { font-size: 13px; font-weight: 700; color: var(--accent); }
-.cj-type-back { height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.cj-type-back:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.cj-btn-next:hover { background: var(--ink); }
 
 .cj-swatches { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
 .cj-swatch { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,0.24); flex: none; }
@@ -1044,7 +1129,7 @@ const STUDIO_STYLES = `
 .cj-roster-row { display: grid; grid-template-columns: 1.3fr 56px 64px auto; gap: 6px; align-items: center; }
 
 @media (max-width: 960px) {
-	.cj-workspace { grid-template-columns: minmax(0, 1fr) 360px; }
+	.cj-workspace { grid-template-columns: minmax(0, 1fr) 350px; }
 }
 
 @media (max-width: 860px) {
@@ -1057,23 +1142,42 @@ const STUDIO_STYLES = `
 	.cj-type-preview .cj-garment-box { width: 58px; height: 66px; }
 	.cj-type-copy { flex: 1; min-width: 0; }
 	.cj-type-title { font-size: 15px; }
-	.cj-topbar { padding: 8px 12px; gap: 8px; }
+
+	.cj-onboard-backdrop { padding: 8px; }
+	.cj-onboard-modal {
+		height: 100%;
+		border-radius: 14px;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(160px, 34svh) minmax(0, 1fr);
+	}
+	.cj-onboard-stage {
+		border-right: 0;
+		border-bottom: 1px solid var(--line);
+		padding: 8px 12px 34px;
+	}
+	.cj-onboard-flip { bottom: 6px; }
+	.cj-onboard-top { padding: 10px 14px; gap: 7px; }
+	.cj-onboard-prompt { font-size: 17px; }
+	.cj-onboard-body { padding: 12px 14px; gap: 12px; }
+	.cj-onboard-foot { padding: 10px 14px 12px; }
+
+	.cj-topbar { padding: 8px 12px; gap: 6px; }
 	.cj-mode-pills { display: none; }
-	.cj-view-btn { padding: 0 10px; font-size: 12px; height: 30px; }
+	.cj-view-btn { padding: 0 10px; font-size: 11px; height: 28px; }
 	.cj-bag-pill { display: none; }
+	.cj-top-right .cj-buy-pill { display: none; }
 	.cj-workspace {
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: minmax(190px, 42svh) minmax(0, 1fr);
+		grid-template-rows: minmax(180px, 40svh) minmax(0, 1fr);
 	}
-	.cj-stage-center { padding: 8px 12px; }
-	.cj-step-panel {
+	.cj-stage-center { padding: 8px 10px; }
+	.cj-control-panel {
 		border-left: 0;
 		border-top: 1px solid var(--line);
 	}
-	.cj-step-head { padding: 10px 14px; gap: 8px; }
-	.cj-step-title { font-size: 16px; }
-	.cj-step-body { padding: 12px 14px; gap: 12px; }
-	.cj-step-foot { padding: 10px 14px 12px; }
+	.cj-panel-head { padding: 10px 14px; }
+	.cj-panel-body { padding: 12px 14px; gap: 12px; }
+	.cj-panel-foot { padding: 10px 14px 12px; grid-template-columns: 1fr 1.4fr; }
 	.cj-sizes { grid-template-columns: repeat(3, 1fr); }
 	.cj-input, .cj-select { font-size: 16px; height: 42px; }
 }
@@ -1085,41 +1189,23 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 	const openCart = useCartStore((state) => state.openCart);
 	const fileRef = useRef<HTMLInputElement>(null);
 
-	const [pickedType, setPickedType] = useState<boolean>(Boolean(props.initialMode || props.initialJerseySlug));
-	const [mode, setMode] = useState<StudioMode>(props.initialMode ?? "custom-build");
-	const skipKitStep = props.initialMode === "name-number" && Boolean(props.initialJerseySlug);
-	const [stepIndex, setStepIndex] = useState<number>(skipKitStep ? 1 : 0);
-	const [view, setView] = useState<JerseyView>(skipKitStep ? "back" : "front");
+	const initialMode: StudioMode = props.initialMode ?? "custom-build";
+	const hasDirectJersey = Boolean(props.initialJerseySlug);
+
+	const [phase, setPhase] = useState<StudioPhase>(
+		props.initialMode || props.initialJerseySlug ? "onboarding" : "choose-type",
+	);
+	const [mode, setMode] = useState<StudioMode>(initialMode);
+	const [onboardIdx, setOnboardIdx] = useState<number>(
+		initialMode === "name-number" && hasDirectJersey ? 1 : 0,
+	);
+	const [activeSection, setActiveSection] = useState<SectionId>(
+		initialMode === "name-number" && hasDirectJersey ? "identity" : "kit",
+	);
+	const [view, setView] = useState<JerseyView>(
+		initialMode === "name-number" && hasDirectJersey ? "back" : "front",
+	);
 	const [editingField, setEditingField] = useState<InlineEditField>(null);
-
-	const steps = STEP_FLOWS[mode];
-	const currentStep = steps[Math.min(stepIndex, steps.length - 1)] ?? steps[0];
-	const isFirstStep = stepIndex === 0;
-	const isLastStep = stepIndex >= steps.length - 1;
-	const nextStep = !isLastStep ? steps[stepIndex + 1] : null;
-
-	const goToStep = (index: number) => {
-		const clamped = Math.max(0, Math.min(steps.length - 1, index));
-		setStepIndex(clamped);
-		setEditingField(null);
-		const target = steps[clamped];
-		if (target?.defaultView) {
-			setView(target.defaultView);
-		}
-	};
-
-	const jumpToStepId = (id: StepId) => {
-		const idx = steps.findIndex((s) => s.id === id);
-		if (idx !== -1) goToStep(idx);
-	};
-
-	const startMode = (nextMode: StudioMode) => {
-		setMode(nextMode);
-		setStepIndex(0);
-		setEditingField(null);
-		setView(STEP_FLOWS[nextMode][0]?.defaultView ?? "front");
-		setPickedType(true);
-	};
 
 	const allJerseys = useMemo(() => {
 		const catalogJerseys = devCatalogItems()
@@ -1189,6 +1275,32 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 			setCrest(selectedPreset.slug === "racing-stripe-football-jersey" ? "portugal" : "victory");
 		}
 	}, [mode, selectedPreset]);
+
+	const beginOnboarding = (targetMode: StudioMode) => {
+		const first = ONBOARDING_FLOWS[targetMode][0];
+		setMode(targetMode);
+		setOnboardIdx(0);
+		setActiveSection(first.id);
+		setView(first.defaultView);
+		setEditingField(null);
+		setPhase("onboarding");
+	};
+
+	const openControlPanel = (section?: SectionId) => {
+		const tabs = PANEL_TABS[mode];
+		const chosen = tabs.find((t) => t.id === section) ?? tabs[0];
+		setActiveSection(chosen.id);
+		if (chosen.view) setView(chosen.view);
+		setEditingField(null);
+		setPhase("control-panel");
+	};
+
+	const selectPanelTab = (section: SectionId) => {
+		const tab = PANEL_TABS[mode].find((t) => t.id === section);
+		setActiveSection(section);
+		if (tab?.view) setView(tab.view);
+		setEditingField(null);
+	};
 
 	const unitPrice = useMemo(() => {
 		if (mode === "name-number") return selectedPreset.price;
@@ -1302,7 +1414,7 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 
 	const handleOrder = (goCheckout: boolean) => {
 		if (mode === "team" && roster.length === 0) {
-			jumpToStepId("roster");
+			selectPanelTab("roster");
 			return;
 		}
 		const line = buildCartLine();
@@ -1321,7 +1433,407 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 	const activePlayerName = mode === "team" ? roster[0]?.name?.trim() || "CAPTAIN" : playerName;
 	const activePlayerNumber = mode === "team" ? roster[0]?.number?.trim() || "10" : playerNumber;
 
-	if (!pickedType) {
+	const renderSectionControls = (section: SectionId) => {
+		if (section === "kit") {
+			if (mode === "name-number") {
+				return (
+					<div className="cj-mini-grid">
+						{allJerseys.map((p) => (
+							<button
+								key={p.slug}
+								type="button"
+								className="cj-mini-card"
+								aria-pressed={selectedPresetSlug === p.slug}
+								onClick={() => {
+									setSelectedPresetSlug(p.slug);
+									setView("front");
+								}}
+							>
+								{p.lockFrontPhoto ? (
+									<img src={p.image} alt={p.title} style={{ width: "100%", height: 84, objectFit: "contain" }} referrerPolicy="no-referrer" />
+								) : (
+									<div className="cj-mini-thumb">
+										<RealPhotoJerseyStage
+											view="front"
+											usePreprintedFrontPhoto={false}
+											preprintedFrontImage=""
+											primaryColor={p.primaryColor}
+											secondaryColor={p.secondaryColor}
+											collarColor={p.collarColor}
+											printColor="auto"
+											fontStyle="block"
+											sleevePatch="none"
+											pattern={p.pattern}
+											teamName={p.teamName}
+											playerName={p.defaultName}
+											playerNumber={p.defaultNumber}
+											sponsorText={p.sponsorText}
+											crest="victory"
+											logoDataUrl={null}
+											frontMiniNumber={false}
+											sleeveStyle="Short"
+											readOnlyFront={true}
+											interactive={false}
+											editingField={null}
+											onStartInlineEdit={() => {}}
+											onTeamChange={() => {}}
+											onSponsorChange={() => {}}
+											onPlayerNameChange={() => {}}
+											onPlayerNumberChange={() => {}}
+											onSelectSection={() => {}}
+										/>
+									</div>
+								)}
+								<strong>{p.title}</strong>
+								<span style={{ color: "var(--muted)" }}>${p.price}</span>
+							</button>
+						))}
+					</div>
+				);
+			}
+			return (
+				<div className="cj-mini-grid">
+					{CLUB_TEMPLATES.map((tpl) => (
+						<button
+							key={tpl.id}
+							type="button"
+							className="cj-mini-card"
+							aria-pressed={teamName === tpl.team && primaryColor === tpl.primary}
+							onClick={() => {
+								setTeamName(tpl.team);
+								setPrimaryColor(tpl.primary);
+								setSecondaryColor(tpl.secondary);
+								setCollarColor(tpl.collar);
+								setPattern(tpl.pattern);
+								setView("front");
+							}}
+						>
+							<div className="cj-mini-thumb">
+								<RealPhotoJerseyStage
+									view="front"
+									usePreprintedFrontPhoto={false}
+									preprintedFrontImage=""
+									primaryColor={tpl.primary}
+									secondaryColor={tpl.secondary}
+									collarColor={tpl.collar}
+									printColor="auto"
+									fontStyle="block"
+									sleevePatch="none"
+									pattern={tpl.pattern}
+									teamName={tpl.team}
+									playerName="PLAYER"
+									playerNumber="10"
+									sponsorText={sponsorText}
+									crest="victory"
+									logoDataUrl={null}
+									frontMiniNumber={false}
+									sleeveStyle="Short"
+									readOnlyFront={true}
+									interactive={false}
+									editingField={null}
+									onStartInlineEdit={() => {}}
+									onTeamChange={() => {}}
+									onSponsorChange={() => {}}
+									onPlayerNameChange={() => {}}
+									onPlayerNumberChange={() => {}}
+									onSelectSection={() => {}}
+								/>
+							</div>
+							<strong>{tpl.label}</strong>
+							<span style={{ color: "var(--muted)", textTransform: "capitalize" }}>{tpl.pattern}</span>
+						</button>
+					))}
+				</div>
+			);
+		}
+
+		if (section === "colors") {
+			return (
+				<>
+					<div>
+						<span className="cj-field-label">Primary Jersey Color</span>
+						<div className="cj-swatches">
+							{COLOR_SWATCHES.map((c) => (
+								<button key={c} type="button" className="cj-swatch" style={{ background: c }} aria-pressed={primaryColor.toLowerCase() === c.toLowerCase()} onClick={() => setPrimaryColor(c)} />
+							))}
+							<input type="color" className="cj-color-native" value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} aria-label="Custom primary color" />
+						</div>
+					</div>
+					<div>
+						<span className="cj-field-label">Secondary Pattern Color</span>
+						<div className="cj-swatches">
+							{COLOR_SWATCHES.slice(0, 8).map((c) => (
+								<button key={c} type="button" className="cj-swatch" style={{ background: c }} aria-pressed={secondaryColor.toLowerCase() === c.toLowerCase()} onClick={() => setSecondaryColor(c)} />
+							))}
+							<input type="color" className="cj-color-native" value={secondaryColor} onChange={(e) => setSecondaryColor(e.target.value)} aria-label="Custom secondary color" />
+						</div>
+					</div>
+					<div>
+						<span className="cj-field-label">Collar &amp; Trim Color</span>
+						<div className="cj-swatches">
+							{COLOR_SWATCHES.slice(0, 6).map((c) => (
+								<button key={c} type="button" className="cj-swatch" style={{ background: c }} aria-pressed={collarColor.toLowerCase() === c.toLowerCase()} onClick={() => setCollarColor(c)} />
+							))}
+							<input type="color" className="cj-color-native" value={collarColor} onChange={(e) => setCollarColor(e.target.value)} aria-label="Custom trim color" />
+						</div>
+					</div>
+					<div>
+						<span className="cj-field-label">Kit Pattern</span>
+						<div className="cj-chips">
+							{(
+								[
+									["solid", "Solid"],
+									["center-panel", "Center Panel"],
+									["stripes", "Stripes"],
+									["sash", "Diagonal Sash"],
+									["hoops", "Hoops"],
+								] as const
+							).map(([id, label]) => (
+								<button key={id} type="button" className="cj-chip-btn" aria-pressed={pattern === id} onClick={() => setPattern(id)}>
+									{label}
+								</button>
+							))}
+						</div>
+					</div>
+				</>
+			);
+		}
+
+		if (section === "crest") {
+			return (
+				<>
+					<div>
+						<label className="cj-field-label" htmlFor="cj-team-in">Club / Team Label</label>
+						<input id="cj-team-in" className="cj-input" maxLength={20} value={teamName} onChange={(e) => setTeamName(e.target.value)} />
+					</div>
+					<div>
+						<label className="cj-field-label" htmlFor="cj-sponsor-in">Front Chest Sponsor</label>
+						<input id="cj-sponsor-in" className="cj-input" maxLength={18} value={sponsorText} onChange={(e) => setSponsorText(e.target.value)} placeholder="VICTORY AIR" />
+					</div>
+					<div>
+						<span className="cj-field-label">Crest Style</span>
+						<div className="cj-chips">
+							{(
+								[
+									["victory", "Victory Shield"],
+									["portugal", "Heritage Crest"],
+									["crown", "Royal Crown"],
+									["star", "Star"],
+								] as const
+							).map(([id, label]) => (
+								<button key={id} type="button" className="cj-chip-btn" aria-pressed={crest === id} onClick={() => setCrest(id)}>
+									{label}
+								</button>
+							))}
+						</div>
+					</div>
+					<div>
+						<button type="button" className="cj-chip-btn" style={{ width: "100%" }} onClick={() => fileRef.current?.click()}>
+							{logoDataUrl ? "Replace Uploaded Logo" : "Upload Custom Crest Logo (PNG/JPG)"}
+						</button>
+					</div>
+					<div>
+						<span className="cj-field-label">Sleeve Badge (+$8)</span>
+						<div className="cj-chips">
+							{(
+								[
+									["none", "None"],
+									["league", "Pro Cup"],
+									["champion", "Gold 26"],
+									["captain", "Captain C"],
+								] as const
+							).map(([id, label]) => (
+								<button key={id} type="button" className="cj-chip-btn" aria-pressed={sleevePatch === id} onClick={() => setSleevePatch(id)}>
+									{label}
+								</button>
+							))}
+						</div>
+					</div>
+					<label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer" }}>
+						<input type="checkbox" checked={frontMiniNumber} onChange={(e) => setFrontMiniNumber(e.target.checked)} />
+						Show mini squad number on chest
+					</label>
+				</>
+			);
+		}
+
+		if (section === "identity") {
+			return (
+				<>
+					<div className="cj-row2">
+						<div>
+							<label className="cj-field-label" htmlFor="cj-pname">Player Name</label>
+							<input
+								id="cj-pname"
+								className="cj-input"
+								maxLength={14}
+								value={playerName}
+								onChange={(e) => setPlayerName(e.target.value.toUpperCase())}
+								placeholder="RONALDO"
+							/>
+						</div>
+						<div>
+							<label className="cj-field-label" htmlFor="cj-pnum">Squad #</label>
+							<input
+								id="cj-pnum"
+								className="cj-input"
+								maxLength={3}
+								inputMode="numeric"
+								value={playerNumber}
+								onChange={(e) => setPlayerNumber(e.target.value.replace(/[^0-9]/g, ""))}
+								placeholder="7"
+							/>
+						</div>
+					</div>
+					<div>
+						<span className="cj-field-label">Lettering Font</span>
+						<div className="cj-chips">
+							{(
+								[
+									["block", "Athletic Block"],
+									["heritage", "Classic Serif"],
+									["modern", "Clean Sans"],
+								] as const
+							).map(([id, label]) => (
+								<button key={id} type="button" className="cj-chip-btn" aria-pressed={fontStyle === id} onClick={() => setFontStyle(id)}>
+									{label}
+								</button>
+							))}
+						</div>
+					</div>
+					<div>
+						<span className="cj-field-label">Print Ink Color</span>
+						<div className="cj-swatches">
+							{PRINT_COLORS.map((pc) => (
+								<button
+									key={pc.value}
+									type="button"
+									className="cj-swatch"
+									style={{ background: pc.hex }}
+									title={pc.label}
+									aria-pressed={printColor === pc.value}
+									onClick={() => setPrintColor(pc.value)}
+								/>
+							))}
+						</div>
+					</div>
+				</>
+			);
+		}
+
+		if (section === "fit") {
+			return (
+				<>
+					<div>
+						<span className="cj-field-label">Select Size</span>
+						<div className="cj-sizes">
+							{SIZES.map((s) => (
+								<button key={s} type="button" className="cj-size-btn" aria-pressed={size === s} onClick={() => setSize(s)}>
+									{s}
+								</button>
+							))}
+						</div>
+					</div>
+					{mode === "custom-build" ? (
+						<div>
+							<span className="cj-field-label">Sleeve Cut</span>
+							<div className="cj-row2">
+								<button type="button" className="cj-chip-btn" aria-pressed={sleeveStyle === "Short"} onClick={() => setSleeveStyle("Short")}>
+									Short Sleeve ($125)
+								</button>
+								<button type="button" className="cj-chip-btn" aria-pressed={sleeveStyle === "Long"} onClick={() => setSleeveStyle("Long")}>
+									Long Sleeve (+$15)
+								</button>
+							</div>
+						</div>
+					) : null}
+					<div>
+						<label className="cj-field-label" htmlFor="cj-notes">Tailoring Note (Optional)</label>
+						<input id="cj-notes" className="cj-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Heat press or fit note..." />
+					</div>
+				</>
+			);
+		}
+
+		return (
+			<>
+				{roster.length > 0 ? (
+					<div style={{ display: "grid", gap: 8 }}>
+						{roster.map((player, idx) => (
+							<div key={player.id} className="cj-roster-row">
+								<input
+									className="cj-input"
+									style={{ height: 38 }}
+									placeholder={`Player ${idx + 1} name`}
+									value={player.name}
+									onChange={(e) =>
+										setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, name: e.target.value.toUpperCase() } : r)))
+									}
+								/>
+								<input
+									className="cj-input"
+									style={{ height: 38 }}
+									placeholder="#"
+									maxLength={3}
+									inputMode="numeric"
+									value={player.number}
+									onChange={(e) =>
+										setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, number: e.target.value.replace(/[^0-9]/g, "") } : r)))
+									}
+								/>
+								<select
+									className="cj-select"
+									style={{ height: 38, paddingInline: 6 }}
+									value={player.size}
+									onChange={(e) => setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, size: e.target.value } : r)))}
+								>
+									{SIZES.map((s) => (
+										<option key={s} value={s}>{s}</option>
+									))}
+								</select>
+								<button
+									type="button"
+									className="cj-chip-btn"
+									style={{ height: 38, paddingInline: 10 }}
+									onClick={() => setRoster((cur) => cur.filter((r) => r.id !== player.id))}
+									aria-label={`Remove ${player.name || `player ${idx + 1}`}`}
+								>
+									×
+								</button>
+							</div>
+						))}
+					</div>
+				) : null}
+				<button
+					type="button"
+					className="cj-chip-btn"
+					style={{ width: "100%" }}
+					onClick={() => {
+						setRoster((cur) => [...cur, { id: `r-${Date.now()}`, name: "", number: String(cur.length + 1), size: "L", sleeve: "Short" }]);
+						setView("back");
+					}}
+				>
+					+ Add Player ({roster.length >= 10 ? "$95/kit" : "$110/kit · 10+ = $95"})
+				</button>
+				<div>
+					<label className="cj-field-label" htmlFor="cj-roster-notes">Team Delivery / Press Note (Optional)</label>
+					<input id="cj-roster-notes" className="cj-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Match date or sleeve preference..." />
+				</div>
+			</>
+		);
+	};
+
+	const onboardSteps = ONBOARDING_FLOWS[mode];
+	const currentOnboard = onboardSteps[Math.min(onboardIdx, onboardSteps.length - 1)] ?? onboardSteps[0];
+	const isLastOnboard = onboardIdx >= onboardSteps.length - 1;
+
+	const goOnboardStep = (idx: number) => {
+		const clamped = Math.max(0, Math.min(onboardSteps.length - 1, idx));
+		setOnboardIdx(clamped);
+		setView(onboardSteps[clamped].defaultView);
+	};
+
+	if (phase === "choose-type") {
 		return (
 			<>
 				<style>{STUDIO_STYLES}</style>
@@ -1331,17 +1843,17 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 							<h1>Custom Jersey Studio</h1>
 						</div>
 						<div className="cj-type-grid">
-							<button type="button" className="cj-type-card" onClick={() => startMode("name-number")}>
+							<button type="button" className="cj-type-card" onClick={() => beginOnboarding("name-number")}>
 								<div className="cj-type-preview">
 									<img src="/catalog/racing-stripe-football-jersey-front.webp" alt="Pre-printed club kits" referrerPolicy="no-referrer" />
 								</div>
 								<div className="cj-type-copy">
 									<div className="cj-type-title">Pre-Printed Player Kits</div>
-									<span className="cj-type-cta">Start Step-by-Step →</span>
+									<span className="cj-type-cta">Start Guided Setup →</span>
 								</div>
 							</button>
 
-							<button type="button" className="cj-type-card" onClick={() => startMode("custom-build")}>
+							<button type="button" className="cj-type-card" onClick={() => beginOnboarding("custom-build")}>
 								<div className="cj-type-preview">
 									<RealPhotoJerseyStage
 										view="front"
@@ -1363,22 +1875,23 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 										frontMiniNumber={true}
 										sleeveStyle="Short"
 										readOnlyFront={true}
+										interactive={false}
 										editingField={null}
 										onStartInlineEdit={() => {}}
 										onTeamChange={() => {}}
 										onSponsorChange={() => {}}
 										onPlayerNameChange={() => {}}
 										onPlayerNumberChange={() => {}}
-										onJumpToStep={() => {}}
+										onSelectSection={() => {}}
 									/>
 								</div>
 								<div className="cj-type-copy">
 									<div className="cj-type-title">Build Blank Custom</div>
-									<span className="cj-type-cta">Start From Blank →</span>
+									<span className="cj-type-cta">Start Guided Setup →</span>
 								</div>
 							</button>
 
-							<button type="button" className="cj-type-card" onClick={() => startMode("team")}>
+							<button type="button" className="cj-type-card" onClick={() => beginOnboarding("team")}>
 								<div className="cj-type-preview">
 									<RealPhotoJerseyStage
 										view="back"
@@ -1400,18 +1913,19 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 										frontMiniNumber={true}
 										sleeveStyle="Short"
 										readOnlyFront={true}
+										interactive={false}
 										editingField={null}
 										onStartInlineEdit={() => {}}
 										onTeamChange={() => {}}
 										onSponsorChange={() => {}}
 										onPlayerNameChange={() => {}}
 										onPlayerNumberChange={() => {}}
-										onJumpToStep={() => {}}
+										onSelectSection={() => {}}
 									/>
 								</div>
 								<div className="cj-type-copy">
 									<div className="cj-type-title">Team &amp; Squad Order</div>
-									<span className="cj-type-cta">Design Team Kit →</span>
+									<span className="cj-type-cta">Start Guided Setup →</span>
 								</div>
 							</button>
 						</div>
@@ -1421,6 +1935,115 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 		);
 	}
 
+	if (phase === "onboarding") {
+		return (
+			<>
+				<style>{STUDIO_STYLES}</style>
+				<div className="cj-viewport">
+					<input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleLogoUpload} />
+					<div className="cj-onboard-backdrop">
+						<div className="cj-onboard-modal" role="dialog" aria-modal="true" aria-label={currentOnboard.prompt}>
+							<div className="cj-onboard-stage">
+								<RealPhotoJerseyStage
+									view={view}
+									usePreprintedFrontPhoto={mode === "name-number" && Boolean(selectedPreset.lockFrontPhoto)}
+									preprintedFrontImage={selectedPreset.image}
+									primaryColor={primaryColor}
+									secondaryColor={secondaryColor}
+									collarColor={collarColor}
+									printColor={printColor}
+									fontStyle={fontStyle}
+									sleevePatch={sleevePatch}
+									pattern={pattern}
+									teamName={teamName}
+									playerName={activePlayerName}
+									playerNumber={activePlayerNumber}
+									sponsorText={sponsorText}
+									crest={crest}
+									logoDataUrl={logoDataUrl}
+									frontMiniNumber={frontMiniNumber}
+									sleeveStyle={sleeveStyle}
+									readOnlyFront={true}
+									interactive={false}
+									editingField={null}
+									onStartInlineEdit={() => {}}
+									onTeamChange={() => {}}
+									onSponsorChange={() => {}}
+									onPlayerNameChange={() => {}}
+									onPlayerNumberChange={() => {}}
+									onSelectSection={() => {}}
+								/>
+								<div className="cj-onboard-flip" role="group" aria-label="Preview front or back">
+									<button type="button" className="cj-view-btn" aria-pressed={view === "front"} onClick={() => setView("front")}>
+										Front
+									</button>
+									<button type="button" className="cj-view-btn" aria-pressed={view === "back"} onClick={() => setView("back")}>
+										Back
+									</button>
+								</div>
+							</div>
+
+							<div className="cj-onboard-side">
+								<div className="cj-onboard-top">
+									<div className="cj-onboard-bar">
+										<span className="cj-onboard-step-num">
+											Step {onboardIdx + 1} of {onboardSteps.length} · {currentOnboard.shortLabel}
+										</span>
+										<button type="button" className="cj-onboard-skip" onClick={() => openControlPanel(currentOnboard.id)}>
+											Open Studio Panel →
+										</button>
+									</div>
+									<div
+										className="cj-progress-track"
+										style={{ "--steps": onboardSteps.length } as React.CSSProperties}
+										aria-hidden="true"
+									>
+										{onboardSteps.map((st, idx) => (
+											<span
+												key={st.id}
+												className={
+													idx < onboardIdx
+														? "cj-progress-seg done"
+														: idx === onboardIdx
+															? "cj-progress-seg active"
+															: "cj-progress-seg"
+												}
+											/>
+										))}
+									</div>
+									<h2 className="cj-onboard-prompt">{currentOnboard.prompt}</h2>
+								</div>
+
+								<div className="cj-onboard-body">{renderSectionControls(currentOnboard.id)}</div>
+
+								<div className="cj-onboard-foot">
+									<button
+										type="button"
+										className="cj-btn-back"
+										onClick={() => (onboardIdx === 0 ? setPhase("choose-type") : goOnboardStep(onboardIdx - 1))}
+									>
+										← {onboardIdx === 0 ? "Categories" : "Back"}
+									</button>
+									{!isLastOnboard ? (
+										<button type="button" className="cj-btn-next" onClick={() => goOnboardStep(onboardIdx + 1)}>
+											Next: {onboardSteps[onboardIdx + 1]?.shortLabel} →
+										</button>
+									) : (
+										<button type="button" className="cj-btn-next" onClick={() => openControlPanel(currentOnboard.id)}>
+											Open Control Panel →
+										</button>
+									)}
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</>
+		);
+	}
+
+	const panelTabs = PANEL_TABS[mode];
+
 	return (
 		<>
 			<style>{STUDIO_STYLES}</style>
@@ -1429,17 +2052,17 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 
 				<header className="cj-topbar">
 					<div className="cj-top-left">
-						<button type="button" className="cj-type-back" onClick={() => setPickedType(false)}>
-							← Modes
+						<button type="button" className="cj-type-back" onClick={() => setPhase("choose-type")}>
+							← Categories
 						</button>
 						<div className="cj-mode-pills" role="group" aria-label="Jersey mode">
-							<button type="button" className="cj-mode-pill" aria-pressed={mode === "name-number"} onClick={() => startMode("name-number")}>
+							<button type="button" className="cj-mode-pill" aria-pressed={mode === "name-number"} onClick={() => beginOnboarding("name-number")}>
 								Pre-Printed
 							</button>
-							<button type="button" className="cj-mode-pill" aria-pressed={mode === "custom-build"} onClick={() => startMode("custom-build")}>
+							<button type="button" className="cj-mode-pill" aria-pressed={mode === "custom-build"} onClick={() => beginOnboarding("custom-build")}>
 								Blank Custom
 							</button>
-							<button type="button" className="cj-mode-pill" aria-pressed={mode === "team"} onClick={() => startMode("team")}>
+							<button type="button" className="cj-mode-pill" aria-pressed={mode === "team"} onClick={() => beginOnboarding("team")}>
 								Team Kit
 							</button>
 						</div>
@@ -1455,9 +2078,19 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 					</div>
 
 					<div className="cj-top-right">
-						<span className="cj-price-tag">${totalPrice}</span>
+						<button type="button" className="cj-type-back" onClick={() => beginOnboarding(mode)}>
+							Guided Setup
+						</button>
 						<button type="button" className="cj-bag-pill" onClick={() => handleOrder(false)}>
 							+ Bag
+						</button>
+						<button
+							type="button"
+							className="cj-buy-pill"
+							disabled={mode === "team" && roster.length === 0}
+							onClick={() => handleOrder(true)}
+						>
+							Order ${totalPrice} →
 						</button>
 					</div>
 				</header>
@@ -1484,6 +2117,7 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 							frontMiniNumber={frontMiniNumber}
 							sleeveStyle={sleeveStyle}
 							readOnlyFront={mode === "name-number"}
+							interactive={true}
 							editingField={editingField}
 							onStartInlineEdit={setEditingField}
 							onTeamChange={setTeamName}
@@ -1502,496 +2136,50 @@ export function CustomJerseyStudio(props: { initialMode?: StudioMode; initialJer
 									setPlayerNumber(val);
 								}
 							}}
-							onJumpToStep={jumpToStepId}
+							onSelectSection={selectPanelTab}
 						/>
 					</main>
 
-					<aside className="cj-step-panel" aria-label="Step-by-step jersey customizer">
-						<div className="cj-step-head">
-							<div className="cj-step-pills" role="tablist" aria-label="Customization steps">
-								{steps.map((step, idx) => (
+					<aside className="cj-control-panel" aria-label="Jersey control panel">
+						<div className="cj-panel-head">
+							<div className="cj-panel-top">
+								<strong>Control Panel</strong>
+								<span style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+									${totalPrice}
+								</span>
+							</div>
+							<div className="cj-panel-tabs" role="tablist" aria-label="Control panel sections">
+								{panelTabs.map((tab) => (
 									<button
-										key={step.id}
+										key={tab.id}
 										type="button"
 										role="tab"
-										className={idx < stepIndex ? "cj-step-pill done" : "cj-step-pill"}
-										aria-selected={idx === stepIndex}
-										aria-current={idx === stepIndex ? "step" : undefined}
-										onClick={() => goToStep(idx)}
+										className="cj-panel-tab"
+										aria-selected={activeSection === tab.id}
+										onClick={() => selectPanelTab(tab.id)}
 									>
-										<span>{idx + 1}.</span>
-										<span>{step.label}</span>
+										{tab.label}
 									</button>
 								))}
 							</div>
-							<div className="cj-step-title-row">
-								<h2 className="cj-step-title">{currentStep.heading}</h2>
-								<span className="cj-step-counter">
-									{stepIndex + 1} / {steps.length}
-								</span>
-							</div>
 						</div>
 
-						<div className="cj-step-body">
-							{currentStep.id === "kit" ? (
-								mode === "name-number" ? (
-									<div className="cj-mini-grid">
-										{allJerseys.map((p) => (
-											<button
-												key={p.slug}
-												type="button"
-												className="cj-mini-card"
-												aria-pressed={selectedPresetSlug === p.slug}
-												onClick={() => {
-													setSelectedPresetSlug(p.slug);
-													setView("front");
-												}}
-											>
-												{p.lockFrontPhoto ? (
-													<img src={p.image} alt={p.title} style={{ width: "100%", height: 84, objectFit: "contain" }} referrerPolicy="no-referrer" />
-												) : (
-													<div className="cj-mini-thumb">
-														<RealPhotoJerseyStage
-															view="front"
-															usePreprintedFrontPhoto={false}
-															preprintedFrontImage=""
-															primaryColor={p.primaryColor}
-															secondaryColor={p.secondaryColor}
-															collarColor={p.collarColor}
-															printColor="auto"
-															fontStyle="block"
-															sleevePatch="none"
-															pattern={p.pattern}
-															teamName={p.teamName}
-															playerName={p.defaultName}
-															playerNumber={p.defaultNumber}
-															sponsorText={p.sponsorText}
-															crest="victory"
-															logoDataUrl={null}
-															frontMiniNumber={false}
-															sleeveStyle="Short"
-															readOnlyFront={true}
-															editingField={null}
-															onStartInlineEdit={() => {}}
-															onTeamChange={() => {}}
-															onSponsorChange={() => {}}
-															onPlayerNameChange={() => {}}
-															onPlayerNumberChange={() => {}}
-															onJumpToStep={() => {}}
-														/>
-													</div>
-												)}
-												<strong>{p.title}</strong>
-												<span style={{ color: "var(--muted)" }}>${p.price}</span>
-											</button>
-										))}
-									</div>
-								) : (
-									<div className="cj-mini-grid">
-										{CLUB_TEMPLATES.map((tpl) => (
-											<button
-												key={tpl.id}
-												type="button"
-												className="cj-mini-card"
-												aria-pressed={teamName === tpl.team && primaryColor === tpl.primary}
-												onClick={() => {
-													setTeamName(tpl.team);
-													setPrimaryColor(tpl.primary);
-													setSecondaryColor(tpl.secondary);
-													setCollarColor(tpl.collar);
-													setPattern(tpl.pattern);
-													setView("front");
-												}}
-											>
-												<div className="cj-mini-thumb">
-													<RealPhotoJerseyStage
-														view="front"
-														usePreprintedFrontPhoto={false}
-														preprintedFrontImage=""
-														primaryColor={tpl.primary}
-														secondaryColor={tpl.secondary}
-														collarColor={tpl.collar}
-														printColor="auto"
-														fontStyle="block"
-														sleevePatch="none"
-														pattern={tpl.pattern}
-														teamName={tpl.team}
-														playerName="PLAYER"
-														playerNumber="10"
-														sponsorText={sponsorText}
-														crest="victory"
-														logoDataUrl={null}
-														frontMiniNumber={false}
-														sleeveStyle="Short"
-														readOnlyFront={true}
-														editingField={null}
-														onStartInlineEdit={() => {}}
-														onTeamChange={() => {}}
-														onSponsorChange={() => {}}
-														onPlayerNameChange={() => {}}
-														onPlayerNumberChange={() => {}}
-														onJumpToStep={() => {}}
-													/>
-												</div>
-												<strong>{tpl.label}</strong>
-												<span style={{ color: "var(--muted)", textTransform: "capitalize" }}>{tpl.pattern}</span>
-											</button>
-										))}
-									</div>
-								)
-							) : null}
+						<div className="cj-panel-body">{renderSectionControls(activeSection)}</div>
 
-							{currentStep.id === "colors" ? (
-								<>
-									<div>
-										<span className="cj-field-label">Primary Color</span>
-										<div className="cj-swatches">
-											{COLOR_SWATCHES.map((c) => (
-												<button key={c} type="button" className="cj-swatch" style={{ background: c }} aria-pressed={primaryColor.toLowerCase() === c.toLowerCase()} onClick={() => setPrimaryColor(c)} />
-											))}
-											<input type="color" className="cj-color-native" value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} aria-label="Custom primary color" />
-										</div>
-									</div>
-									<div>
-										<span className="cj-field-label">Secondary Pattern Color</span>
-										<div className="cj-swatches">
-											{COLOR_SWATCHES.slice(0, 8).map((c) => (
-												<button key={c} type="button" className="cj-swatch" style={{ background: c }} aria-pressed={secondaryColor.toLowerCase() === c.toLowerCase()} onClick={() => setSecondaryColor(c)} />
-											))}
-											<input type="color" className="cj-color-native" value={secondaryColor} onChange={(e) => setSecondaryColor(e.target.value)} aria-label="Custom secondary color" />
-										</div>
-									</div>
-									<div>
-										<span className="cj-field-label">Collar &amp; Trim Color</span>
-										<div className="cj-swatches">
-											{COLOR_SWATCHES.slice(0, 6).map((c) => (
-												<button key={c} type="button" className="cj-swatch" style={{ background: c }} aria-pressed={collarColor.toLowerCase() === c.toLowerCase()} onClick={() => setCollarColor(c)} />
-											))}
-											<input type="color" className="cj-color-native" value={collarColor} onChange={(e) => setCollarColor(e.target.value)} aria-label="Custom trim color" />
-										</div>
-									</div>
-									<div>
-										<span className="cj-field-label">Kit Pattern</span>
-										<div className="cj-chips">
-											{(
-												[
-													["solid", "Solid"],
-													["center-panel", "Center Panel"],
-													["stripes", "Stripes"],
-													["sash", "Diagonal Sash"],
-													["hoops", "Hoops"],
-												] as const
-											).map(([id, label]) => (
-												<button key={id} type="button" className="cj-chip-btn" aria-pressed={pattern === id} onClick={() => setPattern(id)}>
-													{label}
-												</button>
-											))}
-										</div>
-									</div>
-								</>
-							) : null}
-
-							{currentStep.id === "crest" ? (
-								<>
-									<div>
-										<label className="cj-field-label" htmlFor="step-team">Club / Team Label</label>
-										<input id="step-team" className="cj-input" maxLength={20} value={teamName} onChange={(e) => setTeamName(e.target.value)} />
-									</div>
-									<div>
-										<label className="cj-field-label" htmlFor="step-sponsor">Front Chest Sponsor</label>
-										<input id="step-sponsor" className="cj-input" maxLength={18} value={sponsorText} onChange={(e) => setSponsorText(e.target.value)} placeholder="VICTORY AIR" />
-									</div>
-									<div>
-										<span className="cj-field-label">Crest Style</span>
-										<div className="cj-chips">
-											{(
-												[
-													["victory", "Victory Shield"],
-													["portugal", "Heritage Crest"],
-													["crown", "Royal Crown"],
-													["star", "Star"],
-												] as const
-											).map(([id, label]) => (
-												<button key={id} type="button" className="cj-chip-btn" aria-pressed={crest === id} onClick={() => setCrest(id)}>
-													{label}
-												</button>
-											))}
-										</div>
-									</div>
-									<div>
-										<button type="button" className="cj-chip-btn" style={{ width: "100%" }} onClick={() => fileRef.current?.click()}>
-											{logoDataUrl ? "Replace Uploaded Logo" : "Upload Custom Crest Logo (PNG/JPG)"}
-										</button>
-									</div>
-									<div>
-										<span className="cj-field-label">Sleeve Badge (+$8)</span>
-										<div className="cj-chips">
-											{(
-												[
-													["none", "None"],
-													["league", "Pro Cup"],
-													["champion", "Gold 26"],
-													["captain", "Captain C"],
-												] as const
-											).map(([id, label]) => (
-												<button key={id} type="button" className="cj-chip-btn" aria-pressed={sleevePatch === id} onClick={() => setSleevePatch(id)}>
-													{label}
-												</button>
-											))}
-										</div>
-									</div>
-									<label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer" }}>
-										<input type="checkbox" checked={frontMiniNumber} onChange={(e) => setFrontMiniNumber(e.target.checked)} />
-										Show mini squad number on chest
-									</label>
-								</>
-							) : null}
-
-							{currentStep.id === "identity" ? (
-								<>
-									<div className="cj-row2">
-										<div>
-											<label className="cj-field-label" htmlFor="step-pname">Player Name</label>
-											<input
-												id="step-pname"
-												className="cj-input"
-												maxLength={14}
-												value={playerName}
-												onChange={(e) => setPlayerName(e.target.value.toUpperCase())}
-												placeholder="RONALDO"
-											/>
-										</div>
-										<div>
-											<label className="cj-field-label" htmlFor="step-pnum">Squad #</label>
-											<input
-												id="step-pnum"
-												className="cj-input"
-												maxLength={3}
-												inputMode="numeric"
-												value={playerNumber}
-												onChange={(e) => setPlayerNumber(e.target.value.replace(/[^0-9]/g, ""))}
-												placeholder="7"
-											/>
-										</div>
-									</div>
-									<div>
-										<span className="cj-field-label">Lettering Font</span>
-										<div className="cj-chips">
-											{(
-												[
-													["block", "Athletic Block"],
-													["heritage", "Classic Serif"],
-													["modern", "Clean Sans"],
-												] as const
-											).map(([id, label]) => (
-												<button key={id} type="button" className="cj-chip-btn" aria-pressed={fontStyle === id} onClick={() => setFontStyle(id)}>
-													{label}
-												</button>
-											))}
-										</div>
-									</div>
-									<div>
-										<span className="cj-field-label">Print Ink Color</span>
-										<div className="cj-swatches">
-											{PRINT_COLORS.map((pc) => (
-												<button
-													key={pc.value}
-													type="button"
-													className="cj-swatch"
-													style={{ background: pc.hex }}
-													title={pc.label}
-													aria-pressed={printColor === pc.value}
-													onClick={() => setPrintColor(pc.value)}
-												/>
-											))}
-										</div>
-									</div>
-								</>
-							) : null}
-
-							{currentStep.id === "fit" ? (
-								<>
-									<div>
-										<span className="cj-field-label">Select Size</span>
-										<div className="cj-sizes">
-											{SIZES.map((s) => (
-												<button key={s} type="button" className="cj-size-btn" aria-pressed={size === s} onClick={() => setSize(s)}>
-													{s}
-												</button>
-											))}
-										</div>
-									</div>
-									{mode === "custom-build" ? (
-										<div>
-											<span className="cj-field-label">Sleeve Cut</span>
-											<div className="cj-row2">
-												<button type="button" className="cj-chip-btn" aria-pressed={sleeveStyle === "Short"} onClick={() => setSleeveStyle("Short")}>
-													Short Sleeve ($125)
-												</button>
-												<button type="button" className="cj-chip-btn" aria-pressed={sleeveStyle === "Long"} onClick={() => setSleeveStyle("Long")}>
-													Long Sleeve (+$15)
-												</button>
-											</div>
-										</div>
-									) : null}
-									<div>
-										<label className="cj-field-label" htmlFor="step-notes">Tailoring Note (Optional)</label>
-										<input id="step-notes" className="cj-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Heat press or fit note..." />
-									</div>
-								</>
-							) : null}
-
-							{currentStep.id === "roster" ? (
-								<>
-									<div style={{ display: "grid", gap: 8 }}>
-										{roster.map((player, idx) => (
-											<div key={player.id} className="cj-roster-row">
-												<input
-													className="cj-input"
-													style={{ height: 38 }}
-													placeholder={`Player ${idx + 1} name`}
-													value={player.name}
-													onChange={(e) =>
-														setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, name: e.target.value.toUpperCase() } : r)))
-													}
-												/>
-												<input
-													className="cj-input"
-													style={{ height: 38 }}
-													placeholder="#"
-													maxLength={3}
-													inputMode="numeric"
-													value={player.number}
-													onChange={(e) =>
-														setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, number: e.target.value.replace(/[^0-9]/g, "") } : r)))
-													}
-												/>
-												<select
-													className="cj-select"
-													style={{ height: 38, paddingInline: 6 }}
-													value={player.size}
-													onChange={(e) => setRoster((cur) => cur.map((r) => (r.id === player.id ? { ...r, size: e.target.value } : r)))}
-												>
-													{SIZES.map((s) => (
-														<option key={s} value={s}>{s}</option>
-													))}
-												</select>
-												<button
-													type="button"
-													className="cj-chip-btn"
-													style={{ height: 38, paddingInline: 10 }}
-													onClick={() => setRoster((cur) => cur.filter((r) => r.id !== player.id))}
-													aria-label={`Remove ${player.name || `player ${idx + 1}`}`}
-												>
-													×
-												</button>
-											</div>
-										))}
-									</div>
-									<button
-										type="button"
-										className="cj-chip-btn"
-										style={{ width: "100%" }}
-										onClick={() => {
-											setRoster((cur) => [...cur, { id: `r-${Date.now()}`, name: "", number: String(cur.length + 1), size: "L", sleeve: "Short" }]);
-											setView("back");
-										}}
-									>
-										+ Add Player ({roster.length >= 10 ? "$95/kit" : "$110/kit · 10+ = $95"})
-									</button>
-									<div>
-										<label className="cj-field-label" htmlFor="roster-notes">Team Delivery / Press Note (Optional)</label>
-										<input id="roster-notes" className="cj-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Match date or sleeve preference..." />
-									</div>
-								</>
-							) : null}
-
-							{currentStep.id === "review" ? (
-								<>
-									<div className="cj-summary">
-										<div className="cj-sum-row">
-											<span>Kit Type</span>
-											<strong>
-												{mode === "name-number"
-													? selectedPreset.title
-													: mode === "custom-build"
-														? `${teamName || "Custom Club"} (${pattern})`
-														: `${teamName || "Squad Kit"} Team Order`}
-											</strong>
-										</div>
-										{mode !== "name-number" ? (
-											<>
-												<div className="cj-sum-row">
-													<span>Sponsor</span>
-													<strong>{sponsorText || "None"}</strong>
-												</div>
-												<div className="cj-sum-row">
-													<span>Crest &amp; Patch</span>
-													<strong style={{ textTransform: "capitalize" }}>
-														{crest === "custom" ? "Uploaded Logo" : crest}
-														{sleevePatch !== "none" ? ` · ${sleevePatch}` : ""}
-													</strong>
-												</div>
-											</>
-										) : null}
-										{mode === "team" ? (
-											<div className="cj-sum-row">
-												<span>Squad Count</span>
-												<strong>{roster.length} {roster.length === 1 ? "player" : "players"}</strong>
-											</div>
-										) : (
-											<>
-												<div className="cj-sum-row">
-													<span>Back Print</span>
-													<strong>{playerName || "PLAYER"} #{playerNumber || "0"}</strong>
-												</div>
-												<div className="cj-sum-row">
-													<span>Size &amp; Fit</span>
-													<strong>{mode === "custom-build" ? `${size} · ${sleeveStyle} Sleeve` : size}</strong>
-												</div>
-											</>
-										)}
-										<div className="cj-sum-total">
-											<span>Total</span>
-											<span>${totalPrice}</span>
-										</div>
-									</div>
-
-									{mode === "team" && roster.length === 0 ? (
-										<button type="button" className="cj-chip-btn" style={{ width: "100%" }} onClick={() => jumpToStepId("roster")}>
-											Add at least 1 player to roster →
-										</button>
-									) : null}
-
-									<button type="button" className="cj-bag-pill" style={{ width: "100%", height: 44 }} onClick={() => handleOrder(false)}>
-										Add to Bag
-									</button>
-								</>
-							) : null}
-						</div>
-
-						<div className="cj-step-foot">
+						<div className="cj-panel-foot">
+							<button type="button" className="cj-btn-back" onClick={() => handleOrder(false)}>
+								+ Bag
+							</button>
 							<button
 								type="button"
-								className="cj-btn-back"
-								onClick={() => (isFirstStep ? setPickedType(false) : goToStep(stepIndex - 1))}
+								className="cj-btn-next"
+								disabled={mode === "team" && roster.length === 0}
+								onClick={() => handleOrder(true)}
 							>
-								← {isFirstStep ? "Modes" : "Back"}
+								{mode === "team" && roster.length === 0
+									? "Add players to roster"
+									: `Finish & Order $${totalPrice} →`}
 							</button>
-							{!isLastStep && nextStep ? (
-								<button type="button" className="cj-btn-next" onClick={() => goToStep(stepIndex + 1)}>
-									Next: {nextStep.label} →
-								</button>
-							) : (
-								<button
-									type="button"
-									className="cj-btn-order"
-									disabled={mode === "team" && roster.length === 0}
-									onClick={() => handleOrder(true)}
-								>
-									Finish &amp; Order ${totalPrice} →
-								</button>
-							)}
 						</div>
 					</aside>
 				</div>
