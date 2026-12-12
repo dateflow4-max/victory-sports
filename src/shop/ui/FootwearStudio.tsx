@@ -243,17 +243,32 @@ const FW_STYLES = `
 
 .fw-active-box {
 	position: relative;
-	width: min(92cqw, calc(90cqh * 1.6), 680px);
-	height: min(90cqh, calc(92cqw / 1.6), 420px);
-	display: grid;
-	place-items: center;
+	width: min(92cqw, 680px);
+	height: 100%;
+	max-height: 100%;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	overflow: hidden;
 	animation: fw-shoe-in .32s cubic-bezier(.16, 1, .3, 1) both;
 	cursor: grab;
 	will-change: transform;
 }
 .fw-active-box:active { cursor: grabbing; }
 @keyframes fw-shoe-in { from { opacity: 0; transform: scale(.93) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
-.fw-active-img { width: 100%; height: 100%; object-fit: contain; transition: filter .22s ease, transform .3s ease; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.fw-active-img {
+	display: block;
+	width: auto;
+	height: auto;
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+	object-position: center bottom;
+	transition: filter .22s ease, transform .3s ease;
+	user-select: none;
+	-webkit-user-drag: none;
+	pointer-events: none;
+}
 .fw-active-box:hover .fw-active-img { transform: scale(1.03); }
 
 .fw-pedestal-bar {
@@ -338,10 +353,9 @@ export function FootwearStudio(props: { initialShoeId?: string }) {
 
 	const initialIdx = props.initialShoeId
 		? SHOE_MODELS.findIndex((s) => s.id === props.initialShoeId)
-		: -1;
+		: 0;
 
-	const [category, setCategory] = useState<ShoeCategory>("all");
-	const [selectedIndex, setSelectedIndex] = useState<number | null>(initialIdx >= 0 ? initialIdx : null);
+	const [selectedIndex, setSelectedIndex] = useState<number>(initialIdx >= 0 ? initialIdx : 0);
 	const [finishByShoe, setFinishByShoe] = useState<Record<string, string>>({});
 	const [size, setSize] = useState("US 10");
 	const [added, setAdded] = useState(false);
@@ -359,27 +373,16 @@ export function FootwearStudio(props: { initialShoeId?: string }) {
 		if (idx >= 0) setSelectedIndex(idx);
 	}, [props.initialShoeId]);
 
-	const visibleShoes =
-		category === "all"
-			? SHOE_MODELS
-			: SHOE_MODELS.filter((shoe) => shoe.category === category);
+	const activeShoe = SHOE_MODELS[selectedIndex] ?? SHOE_MODELS[0];
+	const prevShoe = SHOE_MODELS[(selectedIndex - 1 + SHOE_MODELS.length) % SHOE_MODELS.length];
+	const nextShoe = SHOE_MODELS[(selectedIndex + 1) % SHOE_MODELS.length];
 
-	const activeShoe = selectedIndex !== null ? SHOE_MODELS[selectedIndex] ?? SHOE_MODELS[0] : null;
-	const prevShoe =
-		selectedIndex !== null
-			? SHOE_MODELS[(selectedIndex - 1 + SHOE_MODELS.length) % SHOE_MODELS.length]
-			: null;
-	const nextShoe =
-		selectedIndex !== null ? SHOE_MODELS[(selectedIndex + 1) % SHOE_MODELS.length] : null;
-
-	const activeFinish = activeShoe
-		? activeShoe.finishes.find((f) => f.id === finishByShoe[activeShoe.id]) ??
-			activeShoe.finishes[0]
-		: null;
+	const activeFinish =
+		activeShoe.finishes.find((f) => f.id === finishByShoe[activeShoe.id]) ??
+		activeShoe.finishes[0];
 
 	const submitShoe = (goCheckout: boolean, overrideShoe?: ShoeModel) => {
 		const targetShoe = overrideShoe ?? activeShoe;
-		if (!targetShoe) return;
 		const targetFinish = targetShoe.finishes.find((f) => f.id === finishByShoe[targetShoe.id]) ?? targetShoe.finishes[0];
 		const planId = `dev-footwear-${targetShoe.id}-${Date.now().toString(36)}`;
 
@@ -415,89 +418,6 @@ export function FootwearStudio(props: { initialShoeId?: string }) {
 		openCart();
 	};
 
-	if (selectedIndex === null || !activeShoe || !activeFinish) {
-		return (
-			<>
-				<style>{FW_STYLES}</style>
-				<div className="fw-shelf-page">
-					<header className="fw-top">
-						<div>
-							<h1 className="fw-h1">Footwear</h1>
-						</div>
-
-						<div className="fw-filters" role="group" aria-label="Filter footwear silhouettes">
-							{(
-								[
-									["all", "All Silhouettes"],
-									["runner", "Runners"],
-									["court", "Court Leather"],
-									["cleat", "Cleats & Turf"],
-								] as const
-							).map(([val, label]) => (
-								<button
-									key={val}
-									type="button"
-									className="fw-filter"
-									aria-pressed={category === val}
-									onClick={() => setCategory(val)}
-								>
-									{label}
-								</button>
-							))}
-						</div>
-					</header>
-
-					<section className="fw-shelves" aria-label="Footwear collection shelves">
-						{visibleShoes.map((shoe) => {
-							const globalIdx = SHOE_MODELS.findIndex((m) => m.id === shoe.id);
-							return (
-								<article
-									key={shoe.id}
-									className="fw-shelf-card"
-									style={{ "--ledge-glow": shoe.shelfGlow } as React.CSSProperties}
-									onClick={() => {
-										setSelectedIndex(globalIdx);
-										setAdded(false);
-									}}
-								>
-									<div className="fw-shoe-stage">
-										<img
-											src={shoe.image}
-											alt={`${shoe.name} side profile`}
-											loading="eager"
-											referrerPolicy="no-referrer"
-										/>
-									</div>
-									<div className="fw-ledge" aria-hidden="true" />
-									<div className="fw-card-meta">
-										<div>
-											<div className="fw-card-code">{shoe.code}</div>
-											<div className="fw-card-name">{shoe.name}</div>
-										</div>
-										<div style={{ textAlign: "right" }}>
-											<strong style={{ display: "block", fontSize: 16 }}>${shoe.basePrice}</strong>
-											<button
-												type="button"
-												className="fw-card-cta"
-												style={{ background: "none", border: 0, padding: 0, cursor: "pointer" }}
-												onClick={(e) => {
-													e.stopPropagation();
-													submitShoe(true, shoe);
-												}}
-											>
-												Order Now →
-											</button>
-										</div>
-									</div>
-								</article>
-							);
-						})}
-					</section>
-				</div>
-			</>
-		);
-	}
-
 	return (
 		<>
 			<style>{FW_STYLES}</style>
@@ -509,11 +429,14 @@ export function FootwearStudio(props: { initialShoeId?: string }) {
 							type="button"
 							className="fw-back-pill"
 							onClick={() => {
-								setSelectedIndex(null);
-								setAdded(false);
+								if (window.history.length > 1) {
+									window.history.back();
+								} else {
+									void navigate({ to: "/collections/$label", params: { label: "all" } });
+								}
 							}}
 						>
-							← Wall
+							← Back
 						</button>
 						<div className="fw-title-block">
 							<strong className="fw-title-main">{activeShoe.name}</strong>

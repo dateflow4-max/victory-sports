@@ -28,13 +28,13 @@ export const SHOP = {
 		drop: "New rack every Friday · Custom jerseys & team kits",
 	},
 
-	// The header's links (the logo goes home). Keep to 5 single-line links.
+	// The header's links (the logo goes home). Keep single-line links.
 	nav: [
 		{ label: "Products", to: "/collections/$label", params: { label: "all" } },
 		{ label: "Custom Jerseys", to: "/customize" },
-		{ label: "Footwear", to: "/footwear" },
 		{ label: "Gallery", to: "/gallery" },
 		{ label: "About", to: "/pages/about-us" },
+		{ label: "Contact", to: "/pages/contact" },
 	] as NavLink[],
 
 	// Every piece as a grid (/collections/all): its one headline.

@@ -30,12 +30,14 @@ const PIECE_STYLES = `
 .p-thumb[aria-current="true"] { border-color: var(--ink); }
 .p-thumb img { width: 100%; height: 100%; object-fit: contain; }
 .p-thumb.full img { object-fit: contain; padding: 2%; }
+.p-thumb.gear img { object-fit: cover; padding: 0; }
 .p-panel { position: relative; height: clamp(520px, calc(100svh - 140px), 900px); border-radius: 4px; background: var(--soft); overflow: hidden; }
 .p-track { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .p-track::-webkit-scrollbar { display: none; }
 .dc .p-slide { flex: 0 0 100%; height: 100%; padding: 0; border: 0; background: none; scroll-snap-align: start; cursor: zoom-in; }
 .p-slide img { width: 100%; height: 100%; object-fit: contain; padding: 4% 6%; user-select: none; -webkit-user-drag: none; transition: filter .3s, opacity .3s; }
 .p-slide.full img { object-fit: contain; padding: 2%; }
+.p-slide.gear img { object-fit: cover; padding: 0; }
 .p-gallery.sold .p-slide img, .p-gallery.sold .p-thumb img { filter: grayscale(1); opacity: .55; }
 
 .p-buy { position: sticky; top: 88px; display: flex; flex-direction: column; }
@@ -256,10 +258,11 @@ function Gallery(props: { piece: PagePiece; galleryRef: RefObject<HTMLDivElement
 	const [at, setAt] = useState(0);
 	const [zoom, setZoom] = useState<number | null>(null);
 	const sold = !piece.available;
+	const isGear = piece.tag === "gear";
 	const alt = pieceLabel(piece);
 	// The front and the side are cutouts on the panel; later photos (back,
-	// label, flaws) fill it.
-	const fill = (index: number) => (index < 2 ? "" : " full");
+	// label, flaws) fill it; studio gear photos cover edge-to-edge.
+	const fill = (index: number) => (isGear ? " gear" : index < 2 ? "" : " full");
 	const go = (index: number) => {
 		const el = track.current;
 		if (!el) return;
@@ -397,7 +400,8 @@ export function PiecePage(props: { data: PiecesData; slug: string }) {
 	const tagSays = piece.tagSize && piece.tagSize.toLowerCase() !== piece.size?.toLowerCase() ? `Tag says ${piece.tagSize}.` : null;
 	const others = stillOnTheRack(allPieces, piece);
 	const strip = <Strip pieces={others} onSwap={() => (swapping = true)} />;
-	const isJersey = /jersey|football|soccer|kit|polo/i.test(`${piece.title} ${piece.details ?? ""}`);
+	const isGear = piece.tag === "gear";
+	const isJersey = !isGear && /jersey|football|soccer|kit|polo/i.test(`${piece.title} ${piece.details ?? ""}`);
 
 	return (
 		<>
@@ -412,12 +416,14 @@ export function PiecePage(props: { data: PiecesData; slug: string }) {
 							{piece.era || piece.condition ? (
 								<div className="p-chips">
 									{piece.era ? <span className="p-chip">{piece.era}</span> : null}
-									{piece.condition ? <span className="p-chip">Condition {piece.condition}</span> : null}
+									{piece.condition ? (
+										<span className="p-chip">{isGear ? piece.condition : `Condition ${piece.condition}`}</span>
+									) : null}
 								</div>
 							) : null}
 							<div className="p-price-line">
 								<strong className="p-price">{priceText(piece.price)}</strong>
-								<span className="p-one">{SHOP.piece.oneOfOne}</span>
+								<span className="p-one">{isGear ? "Match Equipment" : SHOP.piece.oneOfOne}</span>
 							</div>
 							{piece.size || fit ? (
 								<div className="p-fit">
@@ -445,7 +451,7 @@ export function PiecePage(props: { data: PiecesData; slug: string }) {
 													return;
 												}
 												add(
-													{ planId: piece.planId, title: piece.title, detail: piece.size ? `Size ${piece.size}` : "", image: piece.front, price: piece.price, slug: piece.slug, size: piece.size ?? undefined },
+													{ planId: piece.planId, title: piece.title, detail: piece.size ? (isGear ? piece.size : `Size ${piece.size}`) : "", image: piece.front, price: piece.price, slug: piece.slug, size: piece.size ?? undefined },
 													{ open: false },
 												);
 											}}
@@ -483,7 +489,7 @@ export function PiecePage(props: { data: PiecesData; slug: string }) {
 								{piece.details ? <p>{piece.details}</p> : null}
 								{tagSays ? <p>{tagSays}</p> : null}
 								{measured ? <p>{measured}</p> : null}
-								<p>{SHOP.piece.grade}</p>
+								{!isGear ? <p>{SHOP.piece.grade}</p> : null}
 							</div>
 						</div>
 						{sold ? null : strip}

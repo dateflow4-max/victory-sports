@@ -1,19 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { DEFAULT_GALLERY_PHOTOS, type GalleryPhoto, VICTORY_PROFILE } from "../../custom/store-profile";
+import { DEFAULT_GALLERY_PHOTOS, type GalleryPhoto } from "../../custom/store-profile";
 
 const GALLERY_STYLES = `
 .gl-wrap { max-width: 1296px; margin: 0 auto; padding: 28px var(--pad) 72px; }
 .gl-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
 .gl-title { font-size: clamp(28px, 3.6vw, 48px); font-weight: 800; letter-spacing: -.025em; line-height: 1; text-transform: uppercase; text-wrap: balance; }
 .gl-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-
-.gl-main-box {
-	margin-top: 22px; padding: 20px 24px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line);
-	display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px;
-}
-.gl-main-box p { font-size: 15px; color: var(--body); line-height: 1.55; max-width: 68ch; }
-.gl-main-meta { font-size: 13px; color: var(--muted); white-space: nowrap; }
 
 .gl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
 .gl-card { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--paper); transition: transform .25s ease; }
@@ -34,8 +27,6 @@ const GALLERY_STYLES = `
 @media (max-width: 720px) {
 	.gl-wrap { padding: 20px var(--pad) 56px; }
 	.gl-grid { grid-template-columns: 1fr; gap: 14px; }
-	.gl-main-box { padding: 16px; }
-	.gl-main-meta { white-space: normal; }
 	.gl-actions { width: 100%; }
 	.gl-actions a { flex: 1; text-align: center; }
 }
@@ -69,17 +60,6 @@ export function StoreGallery() {
 						</Link>
 					</div>
 				</header>
-
-				<section className="gl-main-box" aria-label="Showroom overview">
-					<p>
-						Curated one-of-one archival jerseys, in-house heat-press printing, footwear lace jewelry, fast store pickup, and GPS-pinned local delivery straight from our shop floor.
-					</p>
-					{VICTORY_PROFILE.address ? (
-						<span className="gl-main-meta">
-							{VICTORY_PROFILE.address}{VICTORY_PROFILE.hours ? ` · ${VICTORY_PROFILE.hours}` : ""}
-						</span>
-					) : null}
-				</section>
 
 				<div className="gl-grid">
 					{photos.map((photo) => {

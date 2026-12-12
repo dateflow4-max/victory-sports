@@ -36,16 +36,19 @@ type Piece = {
 	condition: string;
 	size: string;
 	/** Tops: pit to pit and length. Pants: waist and inseam. Inches. */
-	measures: Record<"pit_to_pit" | "length", string> | Record<"waist" | "inseam", string>;
+	measures?: Record<"pit_to_pit" | "length", string> | Record<"waist" | "inseam", string>;
 	price: number;
 	sold?: boolean;
 	description: string;
 	photos?: string[];
 	category?: string;
+	tag?: string;
 };
 
 const BASE_PIECES: Piece[] = [
 	{ slug: "racing-stripe-football-jersey", title: "Portugal Ronaldo #7 Polo Jersey", era: "Y2K", condition: "9/10", size: "L", category: "jersey", measures: { pit_to_pit: "23", length: "28" }, price: 145, description: "Cream textured knit center panel with Portugal crest and arched Ronaldo 7 print. Crimson and forest-green floral tapestry sleeves and sides, ribbed polo collar and cuffs." },
+	{ slug: "pro-match-football", title: "Victory Pro Match Football", era: "FIFA Spec", condition: "New", size: "Size 5", category: "gear", tag: "gear", price: 68, photos: ["/gear/match-ball-pro.jpg", "/gear/match-ball-closeup.jpg"], description: "Thermo-bonded 12-panel match football with micro-textured PU skin for true flight and zero water uptake. Built for match-day turf with air-lock bladder." },
+	{ slug: "pro-carbon-shin-guards", title: "Aero Carbon Shin Guards", era: "Pro Armor", condition: "New", size: "Adult M", category: "gear", tag: "gear", price: 48, photos: ["/gear/shin-guards-pro.jpg", "/gear/shin-guards-closeup.jpg"], description: "Ultra-light forged carbon-composite outer shell paired with perforated hex-cell EVA impact cushioning and dual breathable compression sleeves." },
 	{ slug: "ravenhawks-satin-jacket", title: "Ravenhawks Satin Jacket", era: "’90s", condition: "8/10", size: "XL", category: "outerwear", measures: { pit_to_pit: "26", length: "27" }, price: 140, description: "Quilted satin with chain-stitch script across the chest. Snap front, striped rib trim. Sheen worn soft at the elbows." },
 	{ slug: "glass-coyote-tour-tee", title: "Glass Coyote Tour Tee", era: "’90s", condition: "8/10", size: "L", category: "shirt", measures: { pit_to_pit: "22", length: "28" }, price: 85, sold: true, description: "Single-stitch cotton, faded to charcoal. Cracked front print, two pinholes by the hem. Boxy fit." },
 	{ slug: "faded-duck-work-jacket", title: "Faded Duck Work Jacket", era: "’90s", condition: "7/10", size: "L", category: "outerwear", measures: { pit_to_pit: "25", length: "25" }, price: 165, description: "Duck canvas sun faded to sand, blanket lining, corduroy collar. Paint marks and frayed cuffs, all original." },
@@ -284,15 +287,16 @@ function buildDevProducts(): DevProduct[] {
 		return {
 			slug: piece.slug,
 			title: piece.title,
-			headline: `${piece.era}, size ${piece.size}, condition ${piece.condition}`,
+			headline: `${piece.era}, ${piece.size}, ${piece.condition}`,
 			description: piece.description,
 			metadata: {
 				era: piece.era,
 				condition: piece.condition,
 				size: piece.size,
-				...piece.measures,
+				...(piece.measures ?? {}),
 				sort: String((index + 1) * 10),
-				kind: "waist" in piece.measures ? "bottom" : "top",
+				kind: piece.measures && "waist" in piece.measures ? "bottom" : "top",
+				...(piece.tag ? { tag: piece.tag } : {}),
 				...(piece.category ? { category: piece.category } : {}),
 				...(hasFrames ? { frames: "1" } : {}),
 				starter: isCustom ? "0" : "1",

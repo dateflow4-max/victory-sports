@@ -35,6 +35,7 @@ export type Piece = {
 	waist: string | null;
 	inseam: string | null;
 	details: string | null;
+	tag: string | null;
 };
 
 /** The most pieces one rail holds; past it, sold pieces leave first. */
@@ -66,12 +67,15 @@ export function pieceOf(item: CatalogItem): Piece {
 		waist: item.meta.waist,
 		inseam: item.meta.inseam,
 		details: item.description ?? item.headline ?? null,
+		tag: item.meta.tag,
 	};
 }
 
-/** The pieces on the rail, in the catalog's order. */
+/** The pieces on the rail, in the catalog's order (clothes only; balls & shin guards browse in Products). */
 export function onTheRack(items: readonly CatalogItem[]): Piece[] {
-	const pieces = items.map(pieceOf).filter((piece) => piece.front);
+	const pieces = items
+		.map(pieceOf)
+		.filter((piece) => piece.front && piece.tag !== "gear");
 	for (let at = pieces.length - 1; at >= 0 && pieces.length > RACK_MAX; at -= 1) {
 		if (!pieces[at].available) pieces.splice(at, 1);
 	}

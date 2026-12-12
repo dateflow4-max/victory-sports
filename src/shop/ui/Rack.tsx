@@ -201,12 +201,11 @@ const RACK_STYLES = `
 .r-shoe-stage {
 	position: relative;
 	width: 100%;
-	min-height: clamp(320px, 50vh, 490px);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	padding: 20px var(--pad) 26px;
+	padding: 28px var(--pad) 26px;
 	overflow: hidden;
 	background: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.13) 0%, rgba(245, 158, 11, 0.08) 32%, var(--soft) 78%);
 	border-top: 1px solid var(--line);
@@ -220,41 +219,52 @@ const RACK_STYLES = `
 	position: relative;
 	width: 100%;
 	max-width: 1400px;
-	height: clamp(210px, 34vh, 330px);
-	display: grid;
-	place-items: center;
-	overflow: visible;
+	height: clamp(190px, 32vh, 300px);
+	flex: none;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	overflow: hidden;
 }
 .r-shoe-peek {
 	position: absolute;
 	top: 50%;
-	width: clamp(120px, 18vw, 240px);
+	width: clamp(110px, 16vw, 220px);
+	max-height: 75%;
+	object-fit: contain;
 	opacity: 0.22;
 	filter: blur(1px) grayscale(0.2);
 	pointer-events: none;
 	user-select: none;
 	transition: transform .28s cubic-bezier(.16, 1, .3, 1);
 }
-.r-shoe-peek.left { left: -2%; }
-.r-shoe-peek.right { right: -2%; }
+.r-shoe-peek.left { left: 0; }
+.r-shoe-peek.right { right: 0; }
 .r-shoe-active {
 	position: relative;
-	width: min(84vw, 620px);
-	height: clamp(190px, 32vh, 310px);
-	display: grid;
-	place-items: center;
+	width: min(82vw, 540px);
+	height: 100%;
+	max-height: 100%;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	overflow: hidden;
 	will-change: transform;
 	animation: r-shoe-enter .34s cubic-bezier(.16, 1, .3, 1) both;
 }
 @keyframes r-shoe-enter {
-	from { opacity: 0; transform: scale(.93) translateY(8px); }
+	from { opacity: 0; transform: scale(.94) translateY(6px); }
 	to { opacity: 1; transform: scale(1) translateY(0); }
 }
 .r-shoe-active img {
-	width: 100%;
-	height: 100%;
+	display: block;
+	width: auto;
+	height: auto;
+	max-width: 100%;
+	max-height: 100%;
 	object-fit: contain;
-	filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.18));
+	object-position: center bottom;
+	filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.18));
 	user-select: none;
 	-webkit-user-drag: none;
 	pointer-events: none;
@@ -265,13 +275,15 @@ const RACK_STYLES = `
 	position: relative;
 	width: min(76vw, 580px);
 	height: 9px;
+	flex: none;
 	border-radius: 999px;
 	background: linear-gradient(90deg, rgba(18,18,18,0.08), rgba(18,18,18,0.34), rgba(18,18,18,0.08));
 	box-shadow: 0 12px 34px 4px var(--pedestal-glow, rgba(16, 185, 129, 0.45)), 0 4px 18px rgba(245, 158, 11, 0.35);
-	margin-top: 6px;
+	margin-top: 4px;
 }
 .r-shoe-info {
 	display: flex;
+	flex: none;
 	align-items: baseline;
 	justify-content: center;
 	gap: 12px;
@@ -293,6 +305,7 @@ const RACK_STYLES = `
 }
 .r-shoe-dots {
 	display: flex;
+	flex: none;
 	align-items: center;
 	gap: 7px;
 	margin-top: 10px;
@@ -328,10 +341,10 @@ const RACK_STYLES = `
 	.r-root .r-nav { top: 24%; width: 44px; height: 44px; }
 	.r-close { top: 0; min-height: 44px; }
 	.r-tag { left: 70%; transform: scale(.8); }
-	.r-shoe-stage { min-height: 290px; padding: 16px var(--pad) 20px; }
-	.r-shoe-carousel { height: 180px; }
-	.r-shoe-active { width: 88vw; height: 170px; }
-	.r-shoe-peek { width: 90px; opacity: 0.16; }
+	.r-shoe-stage { padding: 18px var(--pad) 22px; }
+	.r-shoe-carousel { height: 175px; }
+	.r-shoe-active { width: 82vw; height: 100%; }
+	.r-shoe-peek { width: 84px; opacity: 0.16; }
 }
 @media (prefers-reduced-motion: reduce) {
 	.r-g, .r-lift, .r-lift img, .r-rack, .r-info, .r-buy, .r-card { transition-duration: .01s !important; }

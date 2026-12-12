@@ -14,8 +14,6 @@ const SCROLL_FADE_SELECTOR = [
 	".gl-head",
 	".gl-main-box",
 	".gl-card",
-	".fw-top",
-	".fw-shelf-card",
 	".g-head",
 	".g-card",
 	".p-name",
@@ -193,7 +191,6 @@ export function ShopFooter(props: { storeName: string }) {
 			<nav className="m-foot-links" aria-label="Help">
 				<Link to="/collections/$label" params={{ label: "all" }}>Products</Link>
 				<Link to="/customize">Custom Jerseys</Link>
-				<Link to="/footwear">Footwear</Link>
 				<Link to="/gallery">Gallery</Link>
 				<Link to="/track">Track your order</Link>
 				<a href="/policies/shipping-policy">Shipping</a>

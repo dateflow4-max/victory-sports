@@ -12,6 +12,7 @@
     "supplier-check": "bun scripts/supplier-check.ts",
     "generate-routes": "tsr generate",
     "build": "node scripts/guard.mjs && vite build",
+    "build:netlify": "NETLIFY=true node scripts/guard.mjs && NETLIFY=true vite build",
     "guard": "node scripts/guard.mjs",
     "preview": "vite preview",
     "deploy": "whop apps deploy",
@@ -35,16 +36,17 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.64.0",
+    "@netlify/vite-plugin-tanstack-start": "^1.4.0",
     "@tanstack/devtools-vite": "0.8.5",
     "@tanstack/router-cli": "1.167.44",
     "@types/node": "22.20.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
+    "@whop/cli": "0.26.0",
     "typescript": "6.0.3",
     "vite": "8.3.4",
-    "wrangler": "4.151.0",
-    "@whop/cli": "0.26.0"
+    "wrangler": "4.151.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

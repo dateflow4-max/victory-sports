@@ -8,6 +8,10 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { cloudflare } from '@cloudflare/vite-plugin'
+import netlify from '@netlify/vite-plugin-tanstack-start'
+
+const isNetlifyBuild =
+  process.env.NETLIFY === 'true' || process.env.BUILD_TARGET === 'netlify'
 
 // The build is uploaded to Whop hosting and can be copied into every copy of
 // the store, so it carries no path from the computer that built it: the
@@ -79,9 +83,9 @@ const config = defineConfig({
     allowedHosts: true,
   },
   plugins: [
-    whop({ disableTanstackDevtools: true }),
+    ...(!isNetlifyBuild ? [whop({ disableTanstackDevtools: true })] : []),
     devtools(),
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    isNetlifyBuild ? netlify() : cloudflare({ viteEnvironment: { name: 'ssr' } }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),
