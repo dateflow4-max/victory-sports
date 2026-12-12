@@ -1,6 +1,6 @@
-# Victory Sports - Vintage Activewear Store
+# Your vintage rack store
 
-A store for vintage activewear and sportswear, running on Whop. The home page is a rack: your pieces hang side-on on a chrome rail, the one under the cursor turns to face the shopper, and a click flies it into its product view with a swinging hang tag. Every piece is one of one, with its one size, its measurements (pit to pit and length, or waist and inseam), an era and a condition. When a piece sells, it stays on the rack greyed out and its tag flips to SOLD.
+A store for your own vintage stock, running on Whop. The home page is a rack: your pieces hang side-on on a chrome rail, the one under the cursor turns to face the shopper, and a click flies it into its product view with a swinging hang tag. Every piece is one of one, with its one size, its measurements (pit to pit and length, or waist and inseam), an era and a condition. When a piece sells, it stays on the rack greyed out and its tag flips to SOLD. It comes with ten pieces so you can see it working, and it takes payments from the first deploy. Hang your own rack and start selling.
 
 ## What your buyers see
 
@@ -31,20 +31,3 @@ The rack's own styles and its words are in `src/shop/ui/Rack.tsx` and `src/custo
 ## Photos
 
 The store ships with ten starter sample catalog items photographed on one walnut hanger so you can preview the rack layout. Replace these sample items with your own inventory before taking live orders.
-
-## Deployment
-
-### ⚠️ Important: Use Cloudflare, Not Netlify
-
-This project uses **TanStack Start** with server-side rendering and is designed for **Cloudflare Workers**, not static hosting.
-
-#### Deploy via Whop CLI (Recommended)
-```bash
-npm install
-npm run deploy
-```
-
-#### Deploy to Cloudflare Pages
-See `DEPLOYMENT_CLOUDFLARE.md` for detailed instructions.
-
-**Note:** Netlify static hosting will NOT work (you'll get 404 errors) because this app requires a server-side runtime.

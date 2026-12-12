@@ -1,59 +1,47 @@
-# Dependencies
-node_modules
-.pnpm-store
+node_modules/
+dist/
+dist-ssr/
+.output/
+.cache/
+.wrangler/
+.tanstack/
+.nitro/
+.vinxi/
+*.local
+__unconfig*
+todos.json
 
-# Build outputs
-dist
-.output
-.vercel
-.netlify
-
-# Environment variables
+# Secrets never ship (the source archive is public)
 .env
-.env.local
-.env.production
-.env*.local
-
-# Debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# IDE
-.vscode/*
-!.vscode/extensions.json
-.idea
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-# OS
-.DS_Store
-Thumbs.db
-
-# TanStack Router
-.tanstack
-
-# Cloudflare
-.wrangler
+.env.*
+!.env.example
 .dev.vars
+.dev.vars.*
 
-# AI Studio artifacts (optional - remove if you want to commit them)
-.aistudio/artifacts/
+# Setup state older versions of the whop-dropship skill wrote (keys, ids,
+# images). Today's skill writes none; kept ignored so a leftover never ships.
+/dropship/
+# The store's own fulfillment code always ships, even under a folder that
+# ignores every `dropship/` (the root rule above is only for setup state)
+!/src/dropship/
 
-# Logs
-*.log
+# Claude Code per-machine files
+.claude/settings.local.json
+.claude/*.local.*
+CLAUDE.local.md
 
-# Sensitive files - required by guard.mjs
-dropship/route/manifest.json
+# Stray key files
+*.pem
+*.key
+*key*.txt
+
+.DS_Store
+
+# The CLI's link to one app; deploy with --app or let `whop apps pull` write it
 whop.app.json
-.env
-dropship/
 
-# Build artifacts
-bun.lock
-package-lock.json
-pnpm-lock.yaml
+# Ids `bun run import` must never write into (this folder's own list)
+.import-deny.local
+
+# Local preview config (never ship)
+.claude/launch.json
