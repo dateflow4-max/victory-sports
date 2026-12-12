@@ -17,6 +17,8 @@ export type StoreLocationProfile = {
 	address: string;
 	hours: string;
 	phone: string;
+	whatsappNumber: string;
+	whatsappDisplay: string;
 	mapsUrl: string;
 	pickupNote: string;
 	deliveryNote: string;
@@ -32,10 +34,12 @@ export const VICTORY_PROFILE: StoreLocationProfile = {
 	address: "Arua Park Plaza, BEN KIWANUKA STREET, Shop A2-144, Kampala",
 	hours: "Open 8 am – 8 pm (Mon - Sat)",
 	phone: "0744 899208",
+	whatsappNumber: "256744899208",
+	whatsappDisplay: "+256 744 899208",
 	mapsUrl: "https://maps.google.com/?q=Arua+Park+Plaza+Kampala",
-	pickupNote: "Order online and choose Store Pickup at checkout — visit us at Arua Park Plaza A2-144, Kampala.",
+	pickupNote: "Order online via WhatsApp checkout and choose Store Pickup — visit us at Arua Park Plaza A2-144, Kampala.",
 	deliveryNote:
-		"Select Delivery at checkout to share your pinned GPS location directly with our Kampala dispatch team and driver.",
+		"Select Delivery at checkout to attach your pinned GPS location link right into your WhatsApp order for our Kampala dispatch rider.",
 };
 
 export const DEFAULT_GALLERY_PHOTOS: GalleryPhoto[] = [

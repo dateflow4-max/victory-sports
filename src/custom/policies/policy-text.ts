@@ -1,4 +1,4 @@
-import { shipsToText, storeName, storeText, supportEmail } from "../store";
+import { storeName, storeText, supportEmail } from "../store";
 import { STORE_CONFIG } from "../store.config";
 
 // The store's own policies, as words: what /policies/<slug> shows while the
@@ -79,13 +79,13 @@ function refund(context: Context): PolicySection[] {
 		{
 			heading: "How to ask",
 			paragraphs: [
-				`To ask for a replacement or a refund, ${writeTo(context)} with the order number from your Whop receipt and a photo of the item.`,
+				`To ask for a replacement or a refund, ${writeTo(context)} or reply in your WhatsApp order thread with your order number and a photo of the item.`,
 			],
 		},
 		{
 			heading: "Refunds",
 			paragraphs: [
-				"A refund goes back to the card or wallet you paid with, through Whop, which processes this store's payments. Your bank decides how soon it shows on your statement.",
+				"Approved refunds are returned via Mobile Money or the payment method used when confirming your order.",
 			],
 		},
 	];
@@ -97,26 +97,26 @@ function privacy(context: Context): PolicySection[] {
 		{
 			heading: "What we collect",
 			paragraphs: [
-				"When you order, the checkout collects your name, email address, shipping address and phone number, and what you ordered. Your payment details go to Whop, which processes the payment: this store never sees your full card number.",
+				"When you place an order through WhatsApp checkout, we collect your name, phone number, optional email, delivery address or GPS pin, and the items or custom jersey specs you ordered.",
 			],
 		},
 		{
 			heading: "How we use it",
 			paragraphs: [
-				"To fill and deliver your order: your name, shipping address, phone number and the items you ordered go to our supplier, who packs and ships the order, and to the carrier that delivers it. Your email address and order number let you follow your order and let us answer your questions.",
+				"To prepare, press, and deliver your order or reserve it for in-store pickup in Kampala. Your order number and contact details let you follow order status on Track your order.",
 				`${seller} doesn't sell your personal information.`,
 			],
 		},
 		{
 			heading: "On this device",
 			paragraphs: [
-				"The store keeps your cart and checkout on your device, so they're still there when you come back.",
+				"The store keeps your bag and recent order numbers on your device, so they're still there when you come back.",
 			],
 		},
 		{
 			heading: "Your choices",
 			paragraphs: [
-				`To ask what we hold about you, or to have it deleted, ${writeTo(context)}. We keep what we must for orders, taxes and payment disputes.`,
+				`To ask what we hold about you, or to have it deleted, ${writeTo(context)}.`,
 			],
 		},
 	];
@@ -127,12 +127,12 @@ function terms(context: Context): PolicySection[] {
 	return [
 		{
 			heading: "Who you buy from",
-			paragraphs: [`${seller} sells the products in this store. Whop processes the payments.`],
+			paragraphs: [`${seller} sells and dispatches the products in this store directly from our Kampala hub via WhatsApp checkout.`],
 		},
 		{
 			heading: "Orders and prices",
 			paragraphs: [
-				"Prices are in US dollars and include shipping. Any tax is shown at checkout before you pay. An order is accepted once its payment goes through. If we can't fill an order, we refund it in full.",
+				"Prices are shown in US dollars. Once your WhatsApp order is confirmed with our dispatch desk, we reserve one-of-one items and begin any custom jersey printing. If we can't fill an order, any payment made is refunded in full.",
 			],
 		},
 		{
@@ -147,7 +147,7 @@ function terms(context: Context): PolicySection[] {
 		},
 		{
 			heading: "Using the products",
-			paragraphs: ["Use each product as its listing and its packaging describe."],
+			paragraphs: ["Use each product as its listing and care instructions describe."],
 		},
 		{
 			heading: "Questions",
@@ -158,16 +158,16 @@ function terms(context: Context): PolicySection[] {
 
 function shipping(context: Context): PolicySection[] {
 	return [
-		{ heading: "Where we ship", paragraphs: [`To addresses in: ${shipsToText()}.`] },
-		{ heading: "Cost", paragraphs: ["Shipping is included in the price. There's no shipping charge at checkout."] },
+		{ heading: "Pickup and delivery", paragraphs: ["Pick up at Arua Park Plaza, Shop A2-144, Ben Kiwanuka Street, Kampala, or share your GPS pin at checkout for rider dispatch."] },
+		{ heading: "Cost", paragraphs: ["Local rider coordination and pickup preparation are handled transparently when confirming your WhatsApp order."] },
 		{
 			heading: "Delivery time",
-			paragraphs: [`${STORE_CONFIG.deliveryEstimate} Our supplier packs and ships each order from its warehouse.`],
+			paragraphs: [`${STORE_CONFIG.deliveryEstimate} Our Kampala shop team packs and dispatches every order directly.`],
 		},
 		{
 			heading: "Tracking",
 			paragraphs: [
-				`Once your order ships, its tracking number shows on ${page(context, "/track", "Track your order")}. We don't send shipping emails.`,
+				`Follow your order status anytime on ${page(context, "/track", "Track your order")} using your order number.`,
 			],
 		},
 		{

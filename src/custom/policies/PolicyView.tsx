@@ -67,9 +67,17 @@ function ContactDetails(props: { businessName: string | null }) {
 			) : null}
 			{VICTORY_PROFILE.phone ? (
 				<>
-					<dt>Phone</dt>
+					<dt>Phone &amp; WhatsApp</dt>
 					<dd>
 						<a href={`tel:${VICTORY_PROFILE.phone}`}>{VICTORY_PROFILE.phone}</a>
+						{" · "}
+						<a
+							href={`https://wa.me/${VICTORY_PROFILE.whatsappNumber}`}
+							target="_blank"
+							rel="noreferrer"
+						>
+							Chat on WhatsApp ({VICTORY_PROFILE.whatsappDisplay})
+						</a>
 					</dd>
 				</>
 			) : null}
@@ -93,7 +101,7 @@ function ContactDetails(props: { businessName: string | null }) {
 			) : null}
 			<dt>Orders &amp; Delivery</dt>
 			<dd>
-				Choose Store Pickup or GPS-tracked Local Delivery at checkout. To follow an order, use{" "}
+				Complete your order via WhatsApp checkout with Store Pickup or GPS-pinned Local Delivery. To follow an order, use{" "}
 				<a href="/track">Track your order</a>.
 			</dd>
 		</dl>
@@ -245,9 +253,17 @@ export function AboutView() {
 						) : null}
 						{VICTORY_PROFILE.phone ? (
 							<>
-								<dt>Phone</dt>
+								<dt>Phone &amp; WhatsApp</dt>
 								<dd>
 									<a href={`tel:${VICTORY_PROFILE.phone}`}>{VICTORY_PROFILE.phone}</a>
+									{" · "}
+									<a
+										href={`https://wa.me/${VICTORY_PROFILE.whatsappNumber}`}
+										target="_blank"
+										rel="noreferrer"
+									>
+										Message on WhatsApp
+									</a>
 								</dd>
 							</>
 						) : null}
@@ -274,7 +290,7 @@ export function AboutView() {
 					<strong>Full Custom Builds &amp; Team Kits:</strong> Design front, back, colors, team crest, and sponsor marks—for a single custom shirt or an entire squad roster.
 				</li>
 				<li>
-					<strong>Footwear &amp; Jewelry Studio:</strong> Pair cleats or trainers with custom metallic charms, engravings, and uploaded artwork in{" "}
+					<strong>Footwear Studio:</strong> Browse and swipe cleats and trainers in{" "}
 					<a href="/footwear">Footwear</a>.
 				</li>
 				<li>
@@ -282,10 +298,10 @@ export function AboutView() {
 					<a href="/gallery">Store Gallery</a>.
 				</li>
 			</ul>
-			<h2>Pickup, delivery &amp; mobile payments</h2>
+			<h2>WhatsApp checkout, pickup &amp; delivery</h2>
 			<ol>
 				<li>
-					Pay seamlessly with mobile payments or card at checkout.
+					Complete checkout directly via WhatsApp with Mobile Money, M-Pesa, Airtel Money, Card, or Pay on Delivery / Pickup.
 				</li>
 				<li>
 					{VICTORY_PROFILE.pickupNote}

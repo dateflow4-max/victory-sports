@@ -2,7 +2,7 @@ import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { NAV_FONT } from "../../components/layout/Header";
 import { type CartLine, useCartStore } from "../../lib/cart";
-import { money } from "../../lib/checkout/order";
+import { type Amount, money } from "../../lib/checkout/order";
 import {
 	createOrderId,
 	type CustomOrderRecord,
@@ -15,6 +15,7 @@ import {
 import { devCatalogItems } from "../../shop/dev-catalog";
 import { SHOE_MODELS } from "../../shop/ui/FootwearStudio";
 import { storeName } from "../store";
+import { VICTORY_PROFILE } from "../store-profile";
 
 export const PREVIEW_PLAN_PREFIX = "demo-";
 
@@ -33,13 +34,113 @@ const PAYMENT_OPTIONS: Array<{
 	label: string;
 	hint: string;
 }> = [
-	{ id: "momo", label: "Mobile Money (MoMo)", hint: "MTN / Mobile wallet prompt" },
-	{ id: "mpesa", label: "M-Pesa", hint: "Instant STK push to your phone" },
-	{ id: "airtel_money", label: "Airtel Money", hint: "Pay via mobile number" },
+	{ id: "momo", label: "Mobile Money (MoMo)", hint: "MTN MoMo on confirmation" },
+	{ id: "airtel_money", label: "Airtel Money", hint: "Pay via Airtel Money" },
 	{ id: "cash", label: "Pay on Delivery / Pickup", hint: "Cash or MoMo on arrival" },
-	{ id: "apple_pay", label: "Apple / Google Pay", hint: "Express mobile wallet" },
-	{ id: "card", label: "Card", hint: "Debit or credit card" },
+	{ id: "mpesa", label: "M-Pesa", hint: "East Africa mobile transfer" },
+	{ id: "apple_pay", label: "Apple / Google Pay", hint: "Express wallet" },
+	{ id: "card", label: "Card", hint: "Debit or credit card link" },
 ];
+
+export function buildWhatsAppOrderMessage(
+	order: CustomOrderRecord,
+	moneyMeta: Amount["money"],
+	subtotalUnits: number,
+	discountUnits: number,
+): string {
+	const lines: string[] = [
+		`*${VICTORY_PROFILE.businessName.toUpperCase()} — NEW ORDER*`,
+		`Order ID: *${order.id}*`,
+		"",
+		"*Customer*",
+		`Name: ${order.customer.name}`,
+		`Phone: ${order.customer.phone}`,
+		...(order.customer.email ? [`Email: ${order.customer.email}`] : []),
+		"",
+		"*Items*",
+	];
+
+	order.items.forEach((item, index) => {
+		const itemUnits = item.shown ? item.shown.units * item.quantity : 0;
+		const itemPrice = itemUnits > 0 ? money(itemUnits, item.shown?.money ?? moneyMeta) : "Price on request";
+		lines.push(`${index + 1}. *${item.title}* x${item.quantity} — ${itemPrice}`);
+		if (item.detail) lines.push(`   Spec: ${item.detail}`);
+		const spec = item.customSpec;
+		if (spec) {
+			if (spec.modeLabel) lines.push(`   Studio: ${spec.modeLabel}`);
+			if (spec.teamName) lines.push(`   Team / Club: ${spec.teamName}`);
+			if (spec.playerName || spec.playerNumber) {
+				lines.push(`   Print: ${[spec.playerName, spec.playerNumber ? `#${spec.playerNumber}` : ""].filter(Boolean).join(" ")}`);
+			}
+			if (spec.sponsorText) lines.push(`   Sponsor: ${spec.sponsorText}`);
+			const colors = [
+				spec.primaryColor ? `Primary ${spec.primaryColor}` : null,
+				spec.secondaryColor ? `Accent ${spec.secondaryColor}` : null,
+				spec.collarColor ? `Collar ${spec.collarColor}` : null,
+			].filter(Boolean);
+			if (colors.length > 0) lines.push(`   Colors: ${colors.join(", ")}`);
+			if (spec.pattern) lines.push(`   Pattern: ${spec.pattern}`);
+			if (spec.sleeveStyle) lines.push(`   Sleeves: ${spec.sleeveStyle}`);
+			if (spec.crestStyle) lines.push(`   Crest: ${spec.crestStyle}`);
+			if (spec.shoeModel) lines.push(`   Model: ${spec.shoeModel}${spec.shoeColorway ? ` (${spec.shoeColorway})` : ""}`);
+			if (spec.charms && spec.charms.length > 0) lines.push(`   Charms: ${spec.charms.join(", ")}`);
+			if (spec.engraving) lines.push(`   Engraving: ${spec.engraving}`);
+			if (spec.size) lines.push(`   Size: ${spec.size}`);
+			if (spec.roster && spec.roster.length > 0) {
+				lines.push("   Squad Roster:");
+				spec.roster.forEach((player) => {
+					lines.push(`     - #${player.number} ${player.name} (${player.size}${player.sleeve ? `, ${player.sleeve}` : ""})`);
+				});
+			}
+			if (spec.notes) lines.push(`   Notes: ${spec.notes}`);
+		}
+	});
+
+	lines.push("");
+	lines.push(
+		order.fulfillment === "delivery"
+			? "*Fulfillment: Driver Delivery*"
+			: `*Fulfillment: Store Pickup (${VICTORY_PROFILE.address})*`,
+	);
+	if (order.fulfillment === "delivery") {
+		if (order.deliveryAddress?.street) lines.push(`Street / Area: ${order.deliveryAddress.street}`);
+		if (order.deliveryAddress?.city) lines.push(`City: ${order.deliveryAddress.city}`);
+		if (order.deliveryAddress?.landmark) lines.push(`Nearest Landmark: ${order.deliveryAddress.landmark}`);
+		if (order.deliveryAddress?.notes) lines.push(`Driver Note: ${order.deliveryAddress.notes}`);
+		if (order.driverLocation?.mapsUrl) {
+			lines.push(`Pinned Location: ${order.driverLocation.mapsUrl}`);
+		}
+	}
+
+	lines.push("");
+	lines.push("*Payment & Total*");
+	if (discountUnits > 0 && order.payment.promoCode) {
+		lines.push(`Subtotal: ${money(subtotalUnits, moneyMeta)}`);
+		lines.push(`Promo (${order.payment.promoCode}): -${money(discountUnits, moneyMeta)}`);
+	}
+	lines.push(`Total: *${money(order.payment.totalUnits, moneyMeta)}*`);
+	lines.push(
+		`Method: ${order.payment.label}${order.payment.mobileNumber ? ` (${order.payment.mobileNumber})` : ""}`,
+	);
+
+	return lines.join("\n");
+}
+
+export function buildWhatsAppUrl(message: string): string {
+	return `https://wa.me/${VICTORY_PROFILE.whatsappNumber}?text=${encodeURIComponent(message)}`;
+}
+
+function launchExternalHref(href: string): void {
+	if (typeof document === "undefined") return;
+	const link = document.createElement("a");
+	link.href = href;
+	link.target = "_blank";
+	link.rel = "noopener noreferrer";
+	link.style.display = "none";
+	document.body.appendChild(link);
+	link.click();
+	document.body.removeChild(link);
+}
 
 const CSS = `
 .pc { min-height: 100vh; background: #fff; color: #111; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -64,16 +165,20 @@ const CSS = `
 .pc-choice span { font-size: 12px; color: #666; }
 
 .pc-gps-box { padding: 14px; border: 1px solid #d5d0c8; border-radius: 8px; background: #faf9f6; margin-bottom: 12px; display: grid; gap: 8px; }
-.pc-gps-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 16px; border: 1px solid #111; border-radius: 8px; background: #111; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pc-gps-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 16px; border: 1px solid #111; border-radius: 8px; background: #111; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
 .pc-gps-btn:disabled { opacity: 0.6; cursor: wait; }
 .pc-gps-link { font-size: 13px; color: #2236ff; font-weight: 600; text-decoration: underline; word-break: break-all; }
 .pc-err { margin: 6px 0 0; font-size: 13px; color: #b3261e; font-weight: 500; }
 
 .pc-pay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
-.pc-pay { width: 100%; height: 52px; margin-top: 16px; border: 0; border-radius: 999px; background: #2236ff; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-.pc-pay:hover { background: #111; }
+.pc-pay { width: 100%; height: 52px; margin-top: 16px; border: 0; border-radius: 999px; background: #128c4e; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.pc-pay:hover { background: #0f7440; }
 .pc-pay:disabled { opacity: 0.6; cursor: not-allowed; }
-.pc-note { margin: 10px 0 0; color: #666; font-size: 12px; text-align: center; }
+.pc-note { margin: 10px 0 0; color: #666; font-size: 12px; text-align: center; line-height: 1.45; }
+
+.pc-wa-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: #128c4e; color: #fff !important; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
+.pc-wa-btn:hover { background: #0f7440; }
+.pc-wa-preview { margin: 0; padding: 14px; border-radius: 8px; background: #faf9f6; border: 1px solid #e6e2dc; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow-y: auto; }
 
 .pc-sum { order: -1; padding: 28px 20px; background: #f5f3ef; border-bottom: 1px solid #e6e2dc; }
 @media (min-width: 920px) { .pc-sum { order: 0; border-bottom: 0; border-left: 1px solid #e6e2dc; } }
@@ -124,7 +229,12 @@ export function PreviewCheckout() {
 	const [promoCode, setPromoCode] = useState("");
 	const [formError, setFormError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
-	const [confirmedOrder, setConfirmedOrder] = useState<CustomOrderRecord | null>(null);
+	const [confirmedState, setConfirmedState] = useState<{
+		order: CustomOrderRecord;
+		waMessage: string;
+		waUrl: string;
+	} | null>(null);
+	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {
 		if (!useCartStore.persist.hasHydrated()) {
@@ -279,7 +389,7 @@ export function PreviewCheckout() {
 			setGpsError(null);
 			return;
 		}
-		setGpsError("Enter coordinates like 5.6037, -0.1870 or a full Google Maps URL.");
+		setGpsError("Enter coordinates like 0.3136, 32.5811 or a full Google Maps URL.");
 	};
 
 	const handleSubmit = async (e: React.FormEvent) => {
@@ -290,7 +400,7 @@ export function PreviewCheckout() {
 			return;
 		}
 		if (!name.trim() || !phone.trim()) {
-			setFormError("Please enter your full name and phone number.");
+			setFormError("Please enter your full name and WhatsApp / phone number.");
 			return;
 		}
 		if (fulfillment === "delivery" && !street.trim() && !driverLocation) {
@@ -336,13 +446,24 @@ export function PreviewCheckout() {
 			items: shown,
 		};
 
+		const waMessage = buildWhatsAppOrderMessage(order, moneyMeta, subtotalUnits, discountUnits);
+		const waUrl = buildWhatsAppUrl(waMessage);
+
+		// Launch WhatsApp immediately inside user gesture via anchor click (no window.open)
+		try {
+			launchExternalHref(waUrl);
+		} catch {
+			// Fallback link remains prominent on confirmation screen
+		}
+
 		const saved = await submitCustomOrder(order);
 		clearCart();
 		setSubmitting(false);
-		setConfirmedOrder(saved);
+		setConfirmedState({ order: saved, waMessage, waUrl });
 	};
 
-	if (confirmedOrder) {
+	if (confirmedState) {
+		const { order: confirmedOrder, waMessage, waUrl } = confirmedState;
 		return (
 			<div className="pc">
 				<style>{CSS}</style>
@@ -353,22 +474,51 @@ export function PreviewCheckout() {
 					</Link>
 				</div>
 				<div className="pc-done">
-					<h1>Order Confirmed — {confirmedOrder.id}</h1>
+					<h1>Send Order on WhatsApp — {confirmedOrder.id}</h1>
 					<p style={{ margin: 0, color: "#444", lineHeight: 1.5 }}>
-						Thank you, {confirmedOrder.customer.name}. Your order details and{" "}
+						Thank you, {confirmedOrder.customer.name}. Your order summary and{" "}
 						{confirmedOrder.fulfillment === "delivery"
-							? "driver GPS delivery pin"
-							: "store pickup reservation"}{" "}
-						have been sent directly to the Victory Sports admin desk.
+							? "delivery address & GPS pin"
+							: "store pickup details"}{" "}
+						are formatted and ready to send to Victory Sports Hub ({VICTORY_PROFILE.whatsappDisplay}).
 					</p>
+
+					<div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+						<a
+							href={waUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="pc-wa-btn"
+						>
+							Open WhatsApp &amp; Send Order →
+						</a>
+						<button
+							type="button"
+							className="pc-gps-btn"
+							style={{ background: "#fff", color: "#111", height: 48 }}
+							onClick={() => {
+								void navigator.clipboard?.writeText(waMessage).then(() => {
+									setCopied(true);
+									window.setTimeout(() => setCopied(false), 2200);
+								});
+							}}
+						>
+							{copied ? "Copied message ✓" : "Copy Order Message"}
+						</button>
+					</div>
 
 					<div className="pc-done-box">
 						<strong>
 							Fulfillment:{" "}
-							{confirmedOrder.fulfillment === "delivery" ? "Driver Delivery" : "Store Pickup"}
+							{confirmedOrder.fulfillment === "delivery"
+								? "Driver Delivery"
+								: `Store Pickup (${VICTORY_PROFILE.address})`}
 						</strong>
 						<span>Contact: {confirmedOrder.customer.phone}</span>
-						<span>Payment: {confirmedOrder.payment.label}{confirmedOrder.payment.mobileNumber ? ` (${confirmedOrder.payment.mobileNumber})` : ""}</span>
+						<span>
+							Payment: {confirmedOrder.payment.label}
+							{confirmedOrder.payment.mobileNumber ? ` (${confirmedOrder.payment.mobileNumber})` : ""}
+						</span>
 						<span>Total: {money(confirmedOrder.payment.totalUnits, moneyMeta)}</span>
 						{confirmedOrder.driverLocation ? (
 							<a
@@ -382,14 +532,16 @@ export function PreviewCheckout() {
 						) : null}
 					</div>
 
+					<pre className="pc-wa-preview">{waMessage}</pre>
+
 					<div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-						<Link to="/" className="pc-gps-btn" style={{ textDecoration: "none" }}>
+						<Link to="/" className="pc-gps-btn">
 							Continue shopping
 						</Link>
 						<Link
 							to="/track"
 							className="pc-gps-btn"
-							style={{ background: "#fff", color: "#111", textDecoration: "none" }}
+							style={{ background: "#fff", color: "#111" }}
 						>
 							Track your order
 						</Link>
@@ -432,7 +584,7 @@ export function PreviewCheckout() {
 								<input
 									className="pc-field"
 									type="email"
-									placeholder="Email for receipt"
+									placeholder="Email (optional)"
 									value={email}
 									onChange={(e) => setEmail(e.target.value)}
 								/>
@@ -449,7 +601,7 @@ export function PreviewCheckout() {
 									onClick={() => setFulfillment("delivery")}
 								>
 									<strong>Deliver to my location</strong>
-									<span>Share GPS pin for the driver</span>
+									<span>Include GPS pin in WhatsApp order</span>
 								</button>
 								<button
 									type="button"
@@ -458,7 +610,7 @@ export function PreviewCheckout() {
 									onClick={() => setFulfillment("pickup")}
 								>
 									<strong>Pick up in store</strong>
-									<span>Collect at Victory Sports</span>
+									<span>Arua Park Plaza A2-144, Kampala</span>
 								</button>
 							</div>
 
@@ -466,7 +618,7 @@ export function PreviewCheckout() {
 								<>
 									<div className="pc-gps-box">
 										<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-											<strong style={{ fontSize: 13 }}>Allow driver to locate you</strong>
+											<strong style={{ fontSize: 13 }}>Allow rider to locate you</strong>
 											<button
 												type="button"
 												className="pc-gps-btn"
@@ -483,7 +635,7 @@ export function PreviewCheckout() {
 										{driverLocation ? (
 											<div>
 												<div style={{ fontSize: 12, color: "#145938", fontWeight: 600 }}>
-													Location pinned — admin &amp; driver can click directly:
+													Location pinned — attached automatically to your WhatsApp order:
 												</div>
 												<a
 													href={driverLocation.mapsUrl}
@@ -538,7 +690,7 @@ export function PreviewCheckout() {
 									</div>
 									<textarea
 										className="pc-textarea"
-										placeholder="Gate code or note for the delivery driver..."
+										placeholder="Gate code or note for the delivery rider..."
 										value={notes}
 										onChange={(e) => setNotes(e.target.value)}
 									/>
@@ -547,14 +699,14 @@ export function PreviewCheckout() {
 								<div className="pc-gps-box">
 									<strong style={{ fontSize: 13 }}>In-Store Pickup Counter</strong>
 									<span style={{ fontSize: 13, color: "#555" }}>
-										We prepare your items at Victory Sports and message your phone ({phone || "above"}) as soon as your order is ready for collection.
+										{VICTORY_PROFILE.address} · {VICTORY_PROFILE.hours}. We message your WhatsApp ({phone || VICTORY_PROFILE.phone}) as soon as your items are ready.
 									</span>
 								</div>
 							)}
 						</div>
 
 						<div className="pc-sec">
-							<h2>3. Mobile Payment</h2>
+							<h2>3. Payment Method</h2>
 							<div className="pc-pay-grid" role="group" aria-label="Payment method">
 								{PAYMENT_OPTIONS.map((opt) => (
 									<button
@@ -592,11 +744,11 @@ export function PreviewCheckout() {
 
 						<button type="submit" className="pc-pay" disabled={submitting}>
 							{submitting
-								? "Sending order..."
-								: `Pay & Send Order · ${money(finalUnits, moneyMeta)}`}
+								? "Opening WhatsApp..."
+								: `Complete Order on WhatsApp · ${money(finalUnits, moneyMeta)}`}
 						</button>
 						<p className="pc-note">
-							Order specs, payment method, and driver location link go straight to Victory Sports dispatch.
+							Opens WhatsApp ({VICTORY_PROFILE.phone}) with your items, custom specs, payment choice, and pinned location link ready to send.
 						</p>
 					</form>
 				</section>
