@@ -36,6 +36,9 @@ export type Piece = {
 	inseam: string | null;
 	details: string | null;
 	tag: string | null;
+	category: string | null;
+	/** True when the piece should hang on the animated home page rack. */
+	showOnRack: boolean;
 };
 
 /** The most pieces one rail holds; past it, sold pieces leave first. */
@@ -68,14 +71,16 @@ export function pieceOf(item: CatalogItem): Piece {
 		inseam: item.meta.inseam,
 		details: item.description ?? item.headline ?? null,
 		tag: item.meta.tag,
+		category: item.meta.category,
+		showOnRack: item.meta.rack && item.meta.tag !== "gear" && item.meta.category !== "footwear",
 	};
 }
 
-/** The pieces on the rail, in the catalog's order (clothes only; balls & shin guards browse in Products). */
+/** The pieces on the rail, in the catalog's order (home-rack apparel only; All-Products-only items browse in Products). */
 export function onTheRack(items: readonly CatalogItem[]): Piece[] {
 	const pieces = items
 		.map(pieceOf)
-		.filter((piece) => piece.front && piece.tag !== "gear");
+		.filter((piece) => piece.front && piece.showOnRack);
 	for (let at = pieces.length - 1; at >= 0 && pieces.length > RACK_MAX; at -= 1) {
 		if (!pieces[at].available) pieces.splice(at, 1);
 	}

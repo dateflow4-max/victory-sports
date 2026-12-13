@@ -347,23 +347,35 @@ export function PiecePage(props: { data: PiecesData; slug: string }) {
 	useEffect(() => keepPieces(data), [data]);
 
 	useEffect(() => {
-		const stored = readStoredCustomPieces();
-		if (stored.length === 0) return;
-		const existing = new Set(data.pieces.map((p) => p.slug));
-		const additions: PagePiece[] = devCatalogItems()
-			.filter((item) => stored.some((c) => c.slug === item.slug) && !existing.has(item.slug))
-			.map((item) => {
-				const base = pieceOf(item);
-				return {
-					...base,
-					photos: item.photos.length > 0 ? item.photos : base.front ? [base.front] : [],
-					tagSize: item.meta.tagSize,
-				};
-			});
-		if (additions.length > 0) setClientPieces(additions);
-	}, [data.pieces]);
+		const syncPieces = () => {
+			const stored = readStoredCustomPieces();
+			if (stored.length === 0) {
+				setClientPieces([]);
+				return;
+			}
+			const additions: PagePiece[] = devCatalogItems()
+				.filter((item) => stored.some((c) => c.slug === item.slug))
+				.map((item) => {
+					const base = pieceOf(item);
+					return {
+						...base,
+						photos: item.photos.length > 0 ? item.photos : base.front ? [base.front] : [],
+						tagSize: item.meta.tagSize,
+					};
+				});
+			setClientPieces(additions);
+		};
+		syncPieces();
+		window.addEventListener("victory:admin-update", syncPieces);
+		return () => window.removeEventListener("victory:admin-update", syncPieces);
+	}, []);
 
-	const allPieces = [...clientPieces, ...data.pieces];
+	const allPiecesMap = new Map<string, PagePiece>();
+	for (const p of clientPieces) allPiecesMap.set(p.slug, p);
+	for (const p of data.pieces) {
+		if (!allPiecesMap.has(p.slug)) allPiecesMap.set(p.slug, p);
+	}
+	const allPieces = Array.from(allPiecesMap.values());
 	const piece = allPieces.find((entry) => entry.slug === props.slug || entry.id === props.slug) ?? null;
 
 	// A swapped-in piece fades in where the last one was. On a phone the page
@@ -401,7 +413,6 @@ export function PiecePage(props: { data: PiecesData; slug: string }) {
 	const others = stillOnTheRack(allPieces, piece);
 	const strip = <Strip pieces={others} onSwap={() => (swapping = true)} />;
 	const isGear = piece.tag === "gear";
-	const isJersey = !isGear && /jersey|football|soccer|kit|polo/i.test(`${piece.title} ${piece.details ?? ""}`);
 
 	return (
 		<>
@@ -444,7 +455,7 @@ export function PiecePage(props: { data: PiecesData; slug: string }) {
 										<button
 											className="p-btn"
 											type="button"
-											onClick={() => {
+											onClick={(e) => {
 												if (!piece.planId) return;
 												if (inBag) {
 													openCart();
@@ -452,23 +463,19 @@ export function PiecePage(props: { data: PiecesData; slug: string }) {
 												}
 												add(
 													{ planId: piece.planId, title: piece.title, detail: piece.size ? (isGear ? piece.size : `Size ${piece.size}`) : "", image: piece.front, price: piece.price, slug: piece.slug, size: piece.size ?? undefined },
-													{ open: false },
+													{ open: false, sourceEl: e.currentTarget },
 												);
 											}}
 										>
 											{inBag ? "In your bag" : SHOP.addLabel}
 										</button>
+										{!isGear && (
+											<Link className="p-btn" to="/customize" search={{ piece: piece.slug }}>
+												Customize
+											</Link>
+										)}
 									</>
 								)}
-								{isJersey ? (
-									<Link
-										className="p-btn"
-										to="/customize"
-										search={{ mode: "name-number", jersey: piece.slug }}
-									>
-										Customize jersey (Name & #) →
-									</Link>
-								) : null}
 							</div>
 						</div>
 						{sold ? strip : null}

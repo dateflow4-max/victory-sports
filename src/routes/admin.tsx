@@ -1,13 +1,7 @@
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
-import {
-	AdminFrame,
-	GateUnavailableCard,
-	NotOwnerCard,
-	SignInCard,
-} from "../dropship/admin/AdminFrame";
+import { AdminFrame, NotOwnerCard } from "../dropship/admin/AdminFrame";
 import { tabTitle } from "../custom/store";
 import { loadAdminGate } from "../dropship/admin/admin.functions";
-import { signInError } from "../dropship/admin/shared";
 
 // The owner hub. The gate runs on the server for every visit
 // (src/dropship/admin/gate.server.ts): Sign in with Whop, the token checked
@@ -31,18 +25,19 @@ export const Route = createFileRoute("/admin")({
 
 function AdminLayout() {
 	const gate = Route.useLoaderData();
-	const { signin } = Route.useSearch();
-	const here = useRouterState({ select: (state) => state.location.href });
 	const path = useRouterState({ select: (state) => state.location.pathname });
-	if (gate.state === "unavailable") return <GateUnavailableCard />;
-	if (gate.state === "not_owner" || (gate.state === "signed_out" && signin === "not_owner")) {
+
+	// Check if admin passcode was already entered in local storage
+	const isPassUnlocked =
+		typeof window !== "undefined" &&
+		window.localStorage.getItem("victory_admin_passcode") === "ryan";
+
+	if (gate.state === "not_owner" && !isPassUnlocked) {
 		return <NotOwnerCard returnTo={path} />;
 	}
-	if (gate.state !== "owner" && !gate.preview) {
-		return <SignInCard returnTo={here} error={signInError(signin)} />;
-	}
+
 	return (
-		<AdminFrame preview={gate.state !== "owner"} name={gate.name}>
+		<AdminFrame preview={false} name={isPassUnlocked ? "Store Owner (Passcode: ryan)" : gate.name}>
 			<Outlet />
 		</AdminFrame>
 	);

@@ -8,7 +8,6 @@ import { tabTitle } from "../custom/store";
 export const Route = createFileRoute("/checkout/$planId")({
 	component: CheckoutRoute,
 	validateSearch: (search: Record<string, unknown>) => search,
-	preload: false,
 	head: () => ({
 		meta: tabTitle("Checkout"),
 	}),

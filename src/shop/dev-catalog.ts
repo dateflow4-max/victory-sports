@@ -1,5 +1,5 @@
 import { frameSequence } from "../custom/frames";
-import type { Amount } from "../lib/checkout/order";
+import { type Amount, money } from "../lib/checkout/order";
 import type { PlanChoice } from "../lib/storefront-account";
 import type { ProductView } from "../lib/variant-selection";
 import type { CatalogItem } from "./catalog.server";
@@ -43,21 +43,22 @@ type Piece = {
 	photos?: string[];
 	category?: string;
 	tag?: string;
+	showOnRack?: boolean;
 };
 
-const BASE_PIECES: Piece[] = [
-	{ slug: "racing-stripe-football-jersey", title: "Portugal Ronaldo #7 Polo Jersey", era: "Y2K", condition: "9/10", size: "L", category: "jersey", measures: { pit_to_pit: "23", length: "28" }, price: 145, description: "Cream textured knit center panel with Portugal crest and arched Ronaldo 7 print. Crimson and forest-green floral tapestry sleeves and sides, ribbed polo collar and cuffs." },
-	{ slug: "pro-match-football", title: "Victory Pro Match Football", era: "FIFA Spec", condition: "New", size: "Size 5", category: "gear", tag: "gear", price: 68, photos: ["/gear/match-ball-pro.jpg", "/gear/match-ball-closeup.jpg"], description: "Thermo-bonded 12-panel match football with micro-textured PU skin for true flight and zero water uptake. Built for match-day turf with air-lock bladder." },
-	{ slug: "pro-carbon-shin-guards", title: "Aero Carbon Shin Guards", era: "Pro Armor", condition: "New", size: "Adult M", category: "gear", tag: "gear", price: 48, photos: ["/gear/shin-guards-pro.jpg", "/gear/shin-guards-closeup.jpg"], description: "Ultra-light forged carbon-composite outer shell paired with perforated hex-cell EVA impact cushioning and dual breathable compression sleeves." },
-	{ slug: "ravenhawks-satin-jacket", title: "Ravenhawks Satin Jacket", era: "’90s", condition: "8/10", size: "XL", category: "outerwear", measures: { pit_to_pit: "26", length: "27" }, price: 140, description: "Quilted satin with chain-stitch script across the chest. Snap front, striped rib trim. Sheen worn soft at the elbows." },
-	{ slug: "glass-coyote-tour-tee", title: "Glass Coyote Tour Tee", era: "’90s", condition: "8/10", size: "L", category: "shirt", measures: { pit_to_pit: "22", length: "28" }, price: 85, sold: true, description: "Single-stitch cotton, faded to charcoal. Cracked front print, two pinholes by the hem. Boxy fit." },
-	{ slug: "faded-duck-work-jacket", title: "Faded Duck Work Jacket", era: "’90s", condition: "7/10", size: "L", category: "outerwear", measures: { pit_to_pit: "25", length: "25" }, price: 165, description: "Duck canvas sun faded to sand, blanket lining, corduroy collar. Paint marks and frayed cuffs, all original." },
-	{ slug: "forest-track-jacket", title: "Forest Track Jacket", era: "’90s", condition: "9/10", size: "M", category: "outerwear", measures: { pit_to_pit: "23", length: "26" }, price: 85, description: "Shiny nylon with cream yokes and sleeve stripes. Full zip, stand collar, elastic cuffs. Slight fade, no snags." },
-	{ slug: "brown-leather-bomber", title: "Brown Leather Bomber", era: "’90s", condition: "7/10", size: "L", category: "outerwear", measures: { pit_to_pit: "24", length: "25" }, price: 260, description: "Heavy leather worn soft, creased and lighter at the seams. Rib-knit collar, cuffs and hem, brass zip, two flap pockets. Lining intact." },
-	{ slug: "striped-mohair-cardigan", title: "Striped Mohair Cardigan", era: "’90s", condition: "8/10", size: "M", category: "shirt", measures: { pit_to_pit: "24", length: "27" }, price: 120, description: "Fuzzy mohair blend in faded mustard, olive, burgundy and charcoal stripes. Five mismatched buttons, slouchy fit, light pilling." },
-	{ slug: "no-signal-faded-hoodie", title: "No Signal Faded Hoodie", era: "’00s", condition: "7/10", size: "XL", category: "outerwear", measures: { pit_to_pit: "26", length: "27" }, price: 95, description: "Heavyweight fleece faded from black to brown. Cracked puff print, thrashed cuffs and hem, two small holes." },
-	{ slug: "camo-double-knee-pants", title: "Camo Double-Knee Pants", era: "’00s", condition: "7/10", size: "W34", category: "pants", measures: { waist: "34", inseam: "30" }, price: 145, description: "Faded woodland camo duck with double knees, a hammer loop and a utility pocket. Straight wide leg, frayed hems." },
-	{ slug: "racing-stripe-leather", title: "Racing Stripe Leather", era: "Y2K", condition: "8/10", size: "M", category: "outerwear", measures: { pit_to_pit: "21", length: "24" }, price: 175, description: "Black leather with cream and red racing stripes. Snap collar, zip pockets, light cracking at the elbows. Cropped fit." },
+export const BASE_PIECES: Piece[] = [
+	{ slug: "racing-stripe-football-jersey", title: "Portugal Ronaldo #7 Polo Jersey", era: "Y2K", condition: "9/10", size: "L", category: "jersey", measures: { pit_to_pit: "23", length: "28" }, price: 145000, description: "Cream textured knit center panel with Portugal crest and arched Ronaldo 7 print. Crimson and forest-green floral tapestry sleeves and sides, ribbed polo collar and cuffs." },
+	{ slug: "pro-match-football", title: "Victory Pro Match Football", era: "FIFA Spec", condition: "New", size: "Size 5", category: "gear", tag: "gear", showOnRack: false, price: 120000, photos: ["/gear/match-ball-pro.jpg", "/gear/match-ball-closeup.jpg"], description: "Thermo-bonded 12-panel match football with micro-textured PU skin for true flight and zero water uptake. Built for match-day turf with air-lock bladder." },
+	{ slug: "pro-carbon-shin-guards", title: "Aero Carbon Shin Guards", era: "Pro Armor", condition: "New", size: "Adult M", category: "gear", tag: "gear", showOnRack: false, price: 65000, photos: ["/gear/shin-guards-pro.jpg", "/gear/shin-guards-closeup.jpg"], description: "Ultra-light forged carbon-composite outer shell paired with perforated hex-cell EVA impact cushioning and dual breathable compression sleeves." },
+	{ slug: "ravenhawks-satin-jacket", title: "Ravenhawks Satin Jacket", era: "’90s", condition: "8/10", size: "XL", category: "outerwear", measures: { pit_to_pit: "26", length: "27" }, price: 165000, description: "Quilted satin with chain-stitch script across the chest. Snap front, striped rib trim. Sheen worn soft at the elbows." },
+	{ slug: "glass-coyote-tour-tee", title: "Glass Coyote Tour Tee", era: "’90s", condition: "8/10", size: "L", category: "shirt", measures: { pit_to_pit: "22", length: "28" }, price: 95000, sold: true, description: "Single-stitch cotton, faded to charcoal. Cracked front print, two pinholes by the hem. Boxy fit." },
+	{ slug: "faded-duck-work-jacket", title: "Faded Duck Work Jacket", era: "’90s", condition: "7/10", size: "L", category: "outerwear", measures: { pit_to_pit: "25", length: "25" }, price: 195000, description: "Duck canvas sun faded to sand, blanket lining, corduroy collar. Paint marks and frayed cuffs, all original." },
+	{ slug: "forest-track-jacket", title: "Forest Track Jacket", era: "’90s", condition: "9/10", size: "M", category: "outerwear", measures: { pit_to_pit: "23", length: "26" }, price: 115000, description: "Shiny nylon with cream yokes and sleeve stripes. Full zip, stand collar, elastic cuffs. Slight fade, no snags." },
+	{ slug: "brown-leather-bomber", title: "Brown Leather Bomber", era: "’90s", condition: "7/10", size: "L", category: "outerwear", measures: { pit_to_pit: "24", length: "25" }, price: 280000, description: "Heavy leather worn soft, creased and lighter at the seams. Rib-knit collar, cuffs and hem, brass zip, two flap pockets. Lining intact." },
+	{ slug: "striped-mohair-cardigan", title: "Striped Mohair Cardigan", era: "’90s", condition: "8/10", size: "M", category: "shirt", measures: { pit_to_pit: "24", length: "27" }, price: 135000, description: "Fuzzy mohair blend in faded mustard, olive, burgundy and charcoal stripes. Five mismatched buttons, slouchy fit, light pilling." },
+	{ slug: "no-signal-faded-hoodie", title: "No Signal Faded Hoodie", era: "’00s", condition: "7/10", size: "XL", category: "outerwear", measures: { pit_to_pit: "26", length: "27" }, price: 110000, description: "Heavyweight fleece faded from black to brown. Cracked puff print, thrashed cuffs and hem, two small holes." },
+	{ slug: "camo-double-knee-pants", title: "Camo Double-Knee Pants", era: "’00s", condition: "7/10", size: "W34", category: "pants", measures: { waist: "34", inseam: "30" }, price: 160000, description: "Faded woodland camo duck with double knees, a hammer loop and a utility pocket. Straight wide leg, frayed hems." },
+	{ slug: "racing-stripe-leather", title: "Racing Stripe Leather", era: "Y2K", condition: "8/10", size: "M", category: "outerwear", measures: { pit_to_pit: "21", length: "24" }, price: 210000, description: "Black leather with cream and red racing stripes. Snap collar, zip pockets, light cracking at the elbows. Cropped fit." },
 ];
 
 export type CustomPieceInput = {
@@ -71,6 +72,7 @@ export type CustomPieceInput = {
 	waist?: string;
 	inseam?: string;
 	category?: string;
+	showOnRack?: boolean;
 	price: number;
 	sold?: boolean;
 	description: string;
@@ -81,6 +83,15 @@ export type CustomPieceInput = {
 export type PieceOverride = {
 	sold?: boolean;
 	price?: number;
+	showOnRack?: boolean;
+	hidden?: boolean;
+	title?: string;
+	category?: string;
+	size?: string;
+	era?: string;
+	condition?: string;
+	description?: string;
+	photos?: string[];
 };
 
 const CUSTOM_PIECES_STORAGE_KEY = "whop_custom_pieces";
@@ -88,8 +99,44 @@ const PIECE_OVERRIDES_STORAGE_KEY = "victory_piece_overrides";
 
 type GlobalWithCustomPieces = typeof globalThis & {
 	__victoryCustomPieces?: CustomPieceInput[];
+	__victoryFirestorePieces?: CustomPieceInput[];
 	__victoryPieceOverrides?: Record<string, PieceOverride>;
 };
+
+export function setFirestoreCatalogCache(pieces: CustomPieceInput[]): void {
+	const g = globalThis as GlobalWithCustomPieces;
+	g.__victoryFirestorePieces = pieces;
+	if (typeof window !== "undefined") {
+		window.dispatchEvent(new Event("victory:admin-update"));
+	}
+}
+
+export function starterPiecesAsInputs(): CustomPieceInput[] {
+	return BASE_PIECES.map((piece) => {
+		const photos =
+			piece.photos && piece.photos.length > 0
+				? piece.photos
+				: [`/catalog/${piece.slug}-front.webp`, `/catalog/${piece.slug}-side.webp`];
+		return {
+			slug: piece.slug,
+			title: piece.title,
+			era: piece.era,
+			condition: piece.condition,
+			size: piece.size,
+			pitToPit: piece.measures && "pit_to_pit" in piece.measures ? piece.measures.pit_to_pit : "",
+			length: piece.measures && "length" in piece.measures ? piece.measures.length : "",
+			waist: piece.measures && "waist" in piece.measures ? piece.measures.waist : undefined,
+			inseam: piece.measures && "inseam" in piece.measures ? piece.measures.inseam : undefined,
+			category: piece.category ?? "jersey",
+			showOnRack: piece.showOnRack ?? (piece.tag !== "gear" && piece.category !== "footwear"),
+			price: piece.price,
+			sold: piece.sold === true,
+			description: piece.description,
+			photoUrl: photos[0] ?? "",
+			photos,
+		};
+	});
+}
 
 function customInputToPiece(input: CustomPieceInput): Piece {
 	const list = (input.photos ?? [input.photoUrl]).map((url) => url.trim()).filter(Boolean);
@@ -98,17 +145,21 @@ function customInputToPiece(input: CustomPieceInput): Piece {
 	const rest = list.slice(2);
 	const photos = [front, side, ...rest];
 	const isPants = input.category === "pants" || (Boolean(input.waist) && Boolean(input.inseam));
+	const normalizedPrice = input.price > 0 && input.price < 1000 ? input.price * 1000 : input.price;
+	const category = input.category ?? "jersey";
 	return {
 		slug: input.slug,
 		title: input.title,
 		era: input.era,
 		condition: input.condition,
 		size: input.size,
-		category: input.category ?? "jersey",
+		category,
+		tag: category === "gear" ? "gear" : undefined,
+		showOnRack: input.showOnRack ?? (category !== "gear" && category !== "footwear"),
 		measures: isPants
 			? { waist: input.waist || "32", inseam: input.inseam || "30" }
 			: { pit_to_pit: input.pitToPit || "23", length: input.length || "27" },
-		price: input.price,
+		price: normalizedPrice,
 		sold: input.sold,
 		description: input.description,
 		photos,
@@ -141,6 +192,18 @@ export async function updatePieceOverride(slug: string, patch: PieceOverride): P
 	const g = globalThis as GlobalWithCustomPieces;
 	if (!g.__victoryPieceOverrides) g.__victoryPieceOverrides = {};
 	g.__victoryPieceOverrides[slug] = { ...g.__victoryPieceOverrides[slug], ...patch };
+	if (Array.isArray(g.__victoryFirestorePieces)) {
+		g.__victoryFirestorePieces = g.__victoryFirestorePieces.map((entry) =>
+			entry.slug === slug
+				? {
+						...entry,
+						...(typeof patch.sold === "boolean" ? { sold: patch.sold } : {}),
+						...(typeof patch.price === "number" ? { price: patch.price } : {}),
+						...(typeof patch.showOnRack === "boolean" ? { showOnRack: patch.showOnRack } : {}),
+					}
+				: entry,
+		);
+	}
 
 	if (typeof window !== "undefined") {
 		try {
@@ -167,6 +230,9 @@ export async function removeCustomPiece(slug: string): Promise<void> {
 	const g = globalThis as GlobalWithCustomPieces;
 	if (Array.isArray(g.__victoryCustomPieces)) {
 		g.__victoryCustomPieces = g.__victoryCustomPieces.filter((entry) => entry.slug !== slug);
+	}
+	if (Array.isArray(g.__victoryFirestorePieces)) {
+		g.__victoryFirestorePieces = g.__victoryFirestorePieces.filter((entry) => entry.slug !== slug);
 	}
 	if (typeof window !== "undefined") {
 		try {
@@ -195,9 +261,14 @@ export async function removeCustomPiece(slug: string): Promise<void> {
 export function readStoredCustomPieces(): CustomPieceInput[] {
 	const map = new Map<string, CustomPieceInput>();
 	const g = globalThis as GlobalWithCustomPieces;
+	if (Array.isArray(g.__victoryFirestorePieces)) {
+		for (const item of g.__victoryFirestorePieces) {
+			if (item?.slug) map.set(item.slug, item);
+		}
+	}
 	if (Array.isArray(g.__victoryCustomPieces)) {
 		for (const item of g.__victoryCustomPieces) {
-			if (item?.slug) map.set(item.slug, item);
+			if (item?.slug && !map.has(item.slug)) map.set(item.slug, item);
 		}
 	}
 	if (typeof window !== "undefined") {
@@ -226,6 +297,13 @@ export async function addDevPiece(input: CustomPieceInput): Promise<void> {
 	const filtered = g.__victoryCustomPieces.filter((entry) => entry.slug !== input.slug);
 	filtered.unshift(input);
 	g.__victoryCustomPieces = filtered;
+
+	if (Array.isArray(g.__victoryFirestorePieces)) {
+		g.__victoryFirestorePieces = [
+			input,
+			...g.__victoryFirestorePieces.filter((entry) => entry.slug !== input.slug),
+		];
+	}
 
 	if (typeof window !== "undefined") {
 		try {
@@ -261,15 +339,27 @@ export function listAllCatalogPieces(): Array<Piece & { isCustom: boolean }> {
 			merged.push({ ...base, isCustom: false });
 		}
 	}
-	return merged.map((entry) => {
-		const ov = overrides[entry.slug];
-		if (!ov) return entry;
-		return {
-			...entry,
-			...(typeof ov.sold === "boolean" ? { sold: ov.sold } : {}),
-			...(typeof ov.price === "number" && Number.isFinite(ov.price) ? { price: ov.price } : {}),
-		};
-	});
+	return merged
+		.filter((entry) => overrides[entry.slug]?.hidden !== true)
+		.map((entry) => {
+			const ov = overrides[entry.slug];
+			const baseShowOnRack =
+				entry.showOnRack ?? (entry.tag !== "gear" && entry.category !== "footwear");
+			if (!ov) return { ...entry, showOnRack: baseShowOnRack };
+			return {
+				...entry,
+				showOnRack: typeof ov.showOnRack === "boolean" ? ov.showOnRack : baseShowOnRack,
+				...(typeof ov.sold === "boolean" ? { sold: ov.sold } : {}),
+				...(typeof ov.price === "number" && Number.isFinite(ov.price) ? { price: ov.price } : {}),
+				...(ov.title ? { title: ov.title } : {}),
+				...(ov.category ? { category: ov.category } : {}),
+				...(ov.size ? { size: ov.size } : {}),
+				...(ov.era ? { era: ov.era } : {}),
+				...(ov.condition ? { condition: ov.condition } : {}),
+				...(ov.description ? { description: ov.description } : {}),
+				...(ov.photos && ov.photos.length > 0 ? { photos: ov.photos } : {}),
+			};
+		});
 }
 
 function buildDevProducts(): DevProduct[] {
@@ -284,6 +374,7 @@ function buildDevProducts(): DevProduct[] {
 			piece.photos && piece.photos.length > 0
 				? piece.photos
 				: [`/catalog/${piece.slug}-front.webp`, `/catalog/${piece.slug}-side.webp`];
+		const allowRack = piece.showOnRack !== false && piece.tag !== "gear" && piece.category !== "footwear";
 		return {
 			slug: piece.slug,
 			title: piece.title,
@@ -296,6 +387,7 @@ function buildDevProducts(): DevProduct[] {
 				...(piece.measures ?? {}),
 				sort: String((index + 1) * 10),
 				kind: piece.measures && "waist" in piece.measures ? "bottom" : "top",
+				rack: allowRack ? "1" : "0",
 				...(piece.tag ? { tag: piece.tag } : {}),
 				...(piece.category ? { category: piece.category } : {}),
 				...(hasFrames ? { frames: "1" } : {}),
@@ -311,10 +403,10 @@ function buildDevProducts(): DevProduct[] {
 
 export const DEV_PRODUCTS: DevProduct[] = buildDevProducts();
 
-const USD = { currency: "usd", decimals: 2, displayDecimals: 2 };
+export const UGX = { currency: "ugx", decimals: 0, displayDecimals: 0 };
 
-function amount(dollars: number): Amount {
-	return { units: Math.round(dollars * 100), money: USD };
+function amount(ugx: number): Amount {
+	return { units: Math.round(ugx), money: UGX };
 }
 
 function combinations(options: DevProduct["options"]): string[][] {
@@ -353,7 +445,7 @@ export function devCatalogItems(): CatalogItem[] {
 				photos: product.photos,
 				headline: product.headline,
 				description: product.description,
-				priceLabel: opening ? `$${(opening.shownPrice?.units ?? 0) / 100}` : null,
+				priceLabel: opening?.shownPrice ? money(opening.shownPrice.units, UGX) : null,
 				meta: shopMeta(product.metadata),
 				quick: plans.length === 1 && opening ? { planId: opening.id, price: opening.shownPrice } : null,
 				variants: plans.map((plan) => ({

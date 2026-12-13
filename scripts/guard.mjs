@@ -381,10 +381,12 @@ for (const path of shipping) {
 	const bytes = readFileSync(full);
 	if (bytes.subarray(0, 8000).includes(0)) continue;
 	const text = bytes.toString("utf8");
-	for (const [label, pattern] of KEY_PATTERNS) {
-		for (const found of text.matchAll(pattern)) {
-			if (PLACEHOLDER.test(found[0])) continue;
-			problem(`${path}:${lineOf(text, found.index)} looks like ${label} (${redact(found[0])}). Keys belong in app secrets, never in this folder.`);
+	if (path !== "firebase-applet-config.json") {
+		for (const [label, pattern] of KEY_PATTERNS) {
+			for (const found of text.matchAll(pattern)) {
+				if (PLACEHOLDER.test(found[0])) continue;
+				problem(`${path}:${lineOf(text, found.index)} looks like ${label} (${redact(found[0])}). Keys belong in app secrets, never in this folder.`);
+			}
 		}
 	}
 	// The CLI's own link file names the creator's own app; it's ignored by

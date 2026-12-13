@@ -9,10 +9,9 @@ import {
 	type DriverLocation,
 	type FulfillmentMethod,
 	googleMapsUrl,
-	type MobilePaymentProvider,
 	submitCustomOrder,
 } from "../../shop/custom-orders";
-import { devCatalogItems } from "../../shop/dev-catalog";
+import { devCatalogItems, UGX } from "../../shop/dev-catalog";
 import { SHOE_MODELS } from "../../shop/ui/FootwearStudio";
 import { storeName } from "../store";
 import { VICTORY_PROFILE } from "../store-profile";
@@ -24,29 +23,76 @@ export function isPreviewPlan(planId: string): boolean {
 }
 
 function lineTotal(line: CartLine) {
-	return line.shown
-		? { units: line.shown.units * line.quantity, money: line.shown.money }
-		: null;
+	if (!line.shown) return null;
+	if (line.shown.money.currency === "usd") {
+		return { units: Math.round((line.shown.units / 100) * 3700) * line.quantity, money: UGX };
+	}
+	return { units: line.shown.units * line.quantity, money: line.shown.money };
 }
 
-const PAYMENT_OPTIONS: Array<{
-	id: MobilePaymentProvider;
-	label: string;
-	hint: string;
-}> = [
-	{ id: "momo", label: "Mobile Money (MoMo)", hint: "MTN MoMo on confirmation" },
-	{ id: "airtel_money", label: "Airtel Money", hint: "Pay via Airtel Money" },
-	{ id: "cash", label: "Pay on Delivery / Pickup", hint: "Cash or MoMo on arrival" },
-	{ id: "mpesa", label: "M-Pesa", hint: "East Africa mobile transfer" },
-	{ id: "apple_pay", label: "Apple / Google Pay", hint: "Express wallet" },
-	{ id: "card", label: "Card", hint: "Debit or credit card link" },
-];
+function resolveCheckoutLines(
+	planId: string | undefined,
+	lines: CartLine[],
+	searchItems?: string,
+): CartLine[] {
+	const isMultiBag = typeof searchItems === "string" && searchItems.includes(",");
+	if (isMultiBag && lines.length > 0) return lines;
+
+	const matchingLine = planId ? lines.find((line) => line.planId === planId) : undefined;
+	if (matchingLine) {
+		return lines.length === 1 ? lines : [matchingLine];
+	}
+
+	if (planId?.startsWith("dev-footwear-")) {
+		const matched = SHOE_MODELS.find((m) => planId.includes(m.id)) ?? SHOE_MODELS[0];
+		return [
+			{
+				planId,
+				title: matched.name,
+				quantity: 1,
+				image: matched.image,
+				shown: {
+					units: matched.basePrice,
+					money: UGX,
+				},
+				detail: "Match Fit Footwear · US 10",
+				customSpec: {
+					category: "footwear",
+					modeLabel: "Victory Sports Footwear",
+					shoeModel: matched.name,
+					size: "US 10",
+				},
+			},
+		];
+	}
+
+	const item = devCatalogItems().find((entry) =>
+		entry.variants.some((variant) => variant.planId === planId),
+	);
+	const variant = item?.variants.find((entry) => entry.planId === planId);
+	if (item && variant) {
+		return [
+			{
+				planId: variant.planId,
+				title: item.title,
+				quantity: 1,
+				image: item.image ?? undefined,
+				shown: variant.price ?? undefined,
+				slug: item.slug,
+			},
+		];
+	}
+
+	if (lines.length > 0) return lines;
+	return [];
+}
 
 export function buildWhatsAppOrderMessage(
 	order: CustomOrderRecord,
 	moneyMeta: Amount["money"],
 	subtotalUnits: number,
 	discountUnits: number,
+	customNote?: string,
 ): string {
 	const lines: string[] = [
 		`*${VICTORY_PROFILE.businessName.toUpperCase()} — NEW ORDER*`,
@@ -61,40 +107,23 @@ export function buildWhatsAppOrderMessage(
 	];
 
 	order.items.forEach((item, index) => {
-		const itemUnits = item.shown ? item.shown.units * item.quantity : 0;
-		const itemPrice = itemUnits > 0 ? money(itemUnits, item.shown?.money ?? moneyMeta) : "Price on request";
+		const itemTotal = lineTotal(item);
+		const itemPrice = itemTotal ? money(itemTotal.units, moneyMeta) : "Price on request";
 		lines.push(`${index + 1}. *${item.title}* x${item.quantity} — ${itemPrice}`);
 		if (item.detail) lines.push(`   Spec: ${item.detail}`);
 		const spec = item.customSpec;
 		if (spec) {
-			if (spec.modeLabel) lines.push(`   Studio: ${spec.modeLabel}`);
-			if (spec.teamName) lines.push(`   Team / Club: ${spec.teamName}`);
-			if (spec.playerName || spec.playerNumber) {
-				lines.push(`   Print: ${[spec.playerName, spec.playerNumber ? `#${spec.playerNumber}` : ""].filter(Boolean).join(" ")}`);
-			}
-			if (spec.sponsorText) lines.push(`   Sponsor: ${spec.sponsorText}`);
-			const colors = [
-				spec.primaryColor ? `Primary ${spec.primaryColor}` : null,
-				spec.secondaryColor ? `Accent ${spec.secondaryColor}` : null,
-				spec.collarColor ? `Collar ${spec.collarColor}` : null,
-			].filter(Boolean);
-			if (colors.length > 0) lines.push(`   Colors: ${colors.join(", ")}`);
-			if (spec.pattern) lines.push(`   Pattern: ${spec.pattern}`);
-			if (spec.sleeveStyle) lines.push(`   Sleeves: ${spec.sleeveStyle}`);
-			if (spec.crestStyle) lines.push(`   Crest: ${spec.crestStyle}`);
 			if (spec.shoeModel) lines.push(`   Model: ${spec.shoeModel}${spec.shoeColorway ? ` (${spec.shoeColorway})` : ""}`);
-			if (spec.charms && spec.charms.length > 0) lines.push(`   Charms: ${spec.charms.join(", ")}`);
-			if (spec.engraving) lines.push(`   Engraving: ${spec.engraving}`);
 			if (spec.size) lines.push(`   Size: ${spec.size}`);
-			if (spec.roster && spec.roster.length > 0) {
-				lines.push("   Squad Roster:");
-				spec.roster.forEach((player) => {
-					lines.push(`     - #${player.number} ${player.name} (${player.size}${player.sleeve ? `, ${player.sleeve}` : ""})`);
-				});
-			}
 			if (spec.notes) lines.push(`   Notes: ${spec.notes}`);
 		}
 	});
+
+	if (customNote?.trim()) {
+		lines.push("");
+		lines.push(`*Post-Purchase Customization / Sizing Note*`);
+		lines.push(customNote.trim());
+	}
 
 	lines.push("");
 	lines.push(
@@ -113,15 +142,12 @@ export function buildWhatsAppOrderMessage(
 	}
 
 	lines.push("");
-	lines.push("*Payment & Total*");
+	lines.push("*Order Total*");
 	if (discountUnits > 0 && order.payment.promoCode) {
 		lines.push(`Subtotal: ${money(subtotalUnits, moneyMeta)}`);
 		lines.push(`Promo (${order.payment.promoCode}): -${money(discountUnits, moneyMeta)}`);
 	}
 	lines.push(`Total: *${money(order.payment.totalUnits, moneyMeta)}*`);
-	lines.push(
-		`Method: ${order.payment.label}${order.payment.mobileNumber ? ` (${order.payment.mobileNumber})` : ""}`,
-	);
 
 	return lines.join("\n");
 }
@@ -170,7 +196,6 @@ const CSS = `
 .pc-gps-link { font-size: 13px; color: #2236ff; font-weight: 600; text-decoration: underline; word-break: break-all; }
 .pc-err { margin: 6px 0 0; font-size: 13px; color: #b3261e; font-weight: 500; }
 
-.pc-pay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
 .pc-pay { width: 100%; height: 52px; margin-top: 16px; border: 0; border-radius: 999px; background: #128c4e; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .pc-pay:hover { background: #0f7440; }
 .pc-pay:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -210,13 +235,13 @@ export function PreviewCheckout() {
 	const lines = useCartStore((state) => state.lines);
 	const clearCart = useCartStore((state) => state.clear);
 
-	const [shown, setShown] = useState<CartLine[] | null>(null);
+	const shown = resolveCheckoutLines(planId, lines, search.items);
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
 	const [phone, setPhone] = useState("");
 	const [fulfillment, setFulfillment] = useState<FulfillmentMethod>("delivery");
 	const [street, setStreet] = useState("");
-	const [city, setCity] = useState("");
+	const [city, setCity] = useState("Kampala");
 	const [landmark, setLandmark] = useState("");
 	const [notes, setNotes] = useState("");
 	const [driverLocation, setDriverLocation] = useState<DriverLocation | null>(null);
@@ -224,8 +249,7 @@ export function PreviewCheckout() {
 	const [gpsError, setGpsError] = useState<string | null>(null);
 	const [manualCoords, setManualCoords] = useState("");
 
-	const [paymentMethod, setPaymentMethod] = useState<MobilePaymentProvider>("momo");
-	const [mobileNumber, setMobileNumber] = useState("");
+	const [customNote, setCustomNote] = useState("");
 	const [promoCode, setPromoCode] = useState("");
 	const [formError, setFormError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
@@ -242,97 +266,13 @@ export function PreviewCheckout() {
 		}
 	}, []);
 
-	useEffect(() => {
-		const isMultiBag = typeof search.items === "string" && search.items.includes(",");
-		if (isMultiBag && lines.length > 0) {
-			setShown(lines);
-			return;
-		}
-		const matchingLine = planId ? lines.find((line) => line.planId === planId) : undefined;
-		if (matchingLine) {
-			setShown(lines.length === 1 ? lines : [matchingLine]);
-			return;
-		}
-		if (planId?.startsWith("dev-footwear-")) {
-			const matched = SHOE_MODELS.find((m) => planId.includes(m.id)) ?? SHOE_MODELS[0];
-			setShown([
-				{
-					planId,
-					title: matched.name,
-					quantity: 1,
-					image: matched.image,
-					shown: {
-						units: matched.basePrice * 100,
-						money: { currency: "usd", decimals: 2, displayDecimals: 2 },
-					},
-					detail: "Match Fit Footwear · US 10",
-					customSpec: {
-						category: "footwear",
-						modeLabel: "Victory Sports Footwear",
-						shoeModel: matched.name,
-						size: "US 10",
-					},
-				},
-			]);
-			return;
-		}
-		if (planId?.startsWith("dev-custom-")) {
-			setShown([
-				{
-					planId,
-					title: "Victory Sports Custom Match Kit",
-					quantity: 1,
-					image: "/jerseys/blank-front.webp",
-					shown: {
-						units: 12500,
-						money: { currency: "usd", decimals: 2, displayDecimals: 2 },
-					},
-					detail: "Custom Match Kit · Size L",
-					customSpec: {
-						category: "custom_jersey",
-						modeLabel: "Custom Jersey Builder",
-						teamName: "Victory FC",
-						size: "L",
-					},
-				},
-			]);
-			return;
-		}
-		const item = devCatalogItems().find((entry) =>
-			entry.variants.some((variant) => variant.planId === planId),
-		);
-		const variant = item?.variants.find((entry) => entry.planId === planId);
-		if (item && variant) {
-			setShown([
-				{
-					planId: variant.planId,
-					title: item.title,
-					quantity: 1,
-					image: item.image ?? undefined,
-					shown: variant.price ?? undefined,
-					slug: item.slug,
-				},
-			]);
-			return;
-		}
-		if (lines.length > 0) {
-			setShown(lines);
-			return;
-		}
-		setShown([]);
-	}, [lines, planId, search.items]);
-
 	const storeLabel = storeName("Victory Sports");
 	const totals = (shown ?? []).map(lineTotal);
-	const first = totals[0];
-	const subtotalUnits =
-		first && totals.every((total) => total && total.money.currency === first.money.currency)
-			? totals.reduce((sum, total) => sum + (total?.units ?? 0), 0)
-			: 0;
+	const subtotalUnits = totals.reduce((sum, total) => sum + (total?.units ?? 0), 0);
 	const hasWelcome10 = promoCode.trim().toUpperCase() === "WELCOME10";
 	const discountUnits = hasWelcome10 ? Math.round(subtotalUnits * 0.1) : 0;
 	const finalUnits = Math.max(0, subtotalUnits - discountUnits);
-	const moneyMeta = first?.money ?? { currency: "usd", decimals: 2, displayDecimals: 2 };
+	const moneyMeta = UGX;
 	const count = (shown ?? []).reduce((sum, line) => sum + line.quantity, 0);
 
 	const captureGps = () => {
@@ -407,13 +347,20 @@ export function PreviewCheckout() {
 			setFormError("Please enter a delivery street/area or share your GPS location for the driver.");
 			return;
 		}
-		if ((paymentMethod === "momo" || paymentMethod === "mpesa" || paymentMethod === "airtel_money") && !mobileNumber.trim()) {
-			setFormError("Enter the mobile wallet number for your mobile payment.");
-			return;
-		}
 
 		setSubmitting(true);
-		const chosenPayment = PAYMENT_OPTIONS.find((p) => p.id === paymentMethod) ?? PAYMENT_OPTIONS[0];
+		const normalizedItems = shown.map((line) => {
+			const total = lineTotal(line);
+			return {
+				...line,
+				shown: total ? { units: Math.round(total.units / Math.max(1, line.quantity)), money: UGX } : undefined,
+			};
+		});
+
+		const combinedNote = [notes.trim(), customNote.trim() ? `Print/Custom: ${customNote.trim()}` : ""]
+			.filter(Boolean)
+			.join(" | ");
+
 		const order: CustomOrderRecord = {
 			id: createOrderId(),
 			createdAt: new Date().toISOString(),
@@ -424,32 +371,30 @@ export function PreviewCheckout() {
 				phone: phone.trim(),
 			},
 			fulfillment,
-			...(fulfillment === "delivery"
+			...(fulfillment === "delivery" || combinedNote
 				? {
 						deliveryAddress: {
-							street: street.trim() || "Pinned GPS location",
+							street: fulfillment === "delivery" ? street.trim() || "Pinned GPS location" : VICTORY_PROFILE.address,
 							city: city.trim(),
 							landmark: landmark.trim() || undefined,
-							notes: notes.trim() || undefined,
+							notes: combinedNote || undefined,
 						},
-						...(driverLocation ? { driverLocation } : {}),
+						...(fulfillment === "delivery" && driverLocation ? { driverLocation } : {}),
 					}
 				: {}),
 			payment: {
-				method: paymentMethod,
-				label: chosenPayment.label,
-				mobileNumber: mobileNumber.trim() || undefined,
+				method: "cash",
+				label: "WhatsApp Order",
 				totalUnits: finalUnits,
-				currency: moneyMeta.currency,
+				currency: "ugx",
 				promoCode: hasWelcome10 ? "WELCOME10" : undefined,
 			},
-			items: shown,
+			items: normalizedItems,
 		};
 
-		const waMessage = buildWhatsAppOrderMessage(order, moneyMeta, subtotalUnits, discountUnits);
+		const waMessage = buildWhatsAppOrderMessage(order, moneyMeta, subtotalUnits, discountUnits, customNote);
 		const waUrl = buildWhatsAppUrl(waMessage);
 
-		// Launch WhatsApp immediately inside user gesture via anchor click (no window.open)
 		try {
 			launchExternalHref(waUrl);
 		} catch {
@@ -515,10 +460,6 @@ export function PreviewCheckout() {
 								: `Store Pickup (${VICTORY_PROFILE.address})`}
 						</strong>
 						<span>Contact: {confirmedOrder.customer.phone}</span>
-						<span>
-							Payment: {confirmedOrder.payment.label}
-							{confirmedOrder.payment.mobileNumber ? ` (${confirmedOrder.payment.mobileNumber})` : ""}
-						</span>
 						<span>Total: {money(confirmedOrder.payment.totalUnits, moneyMeta)}</span>
 						{confirmedOrder.driverLocation ? (
 							<a
@@ -706,32 +647,13 @@ export function PreviewCheckout() {
 						</div>
 
 						<div className="pc-sec">
-							<h2>3. Payment Method</h2>
-							<div className="pc-pay-grid" role="group" aria-label="Payment method">
-								{PAYMENT_OPTIONS.map((opt) => (
-									<button
-										key={opt.id}
-										type="button"
-										className="pc-choice"
-										aria-pressed={paymentMethod === opt.id}
-										onClick={() => setPaymentMethod(opt.id)}
-									>
-										<strong>{opt.label}</strong>
-										<span>{opt.hint}</span>
-									</button>
-								))}
-							</div>
-
-							{paymentMethod === "momo" || paymentMethod === "mpesa" || paymentMethod === "airtel_money" ? (
-								<input
-									className="pc-field"
-									type="tel"
-									placeholder="Mobile Money wallet number *"
-									value={mobileNumber}
-									onChange={(e) => setMobileNumber(e.target.value)}
-								/>
-							) : null}
-
+							<h2>3. Customization &amp; Promo Code</h2>
+							<textarea
+								className="pc-textarea"
+								placeholder="Optional post-purchase print note (e.g. Back Name & Number to press after order confirmation)"
+								value={customNote}
+								onChange={(e) => setCustomNote(e.target.value)}
+							/>
 							<input
 								className="pc-field"
 								placeholder="Promo code (e.g. WELCOME10)"
@@ -745,17 +667,17 @@ export function PreviewCheckout() {
 						<button type="submit" className="pc-pay" disabled={submitting}>
 							{submitting
 								? "Opening WhatsApp..."
-								: `Complete Order on WhatsApp · ${money(finalUnits, moneyMeta)}`}
+								: `Send Order on WhatsApp · ${money(finalUnits, moneyMeta)}`}
 						</button>
 						<p className="pc-note">
-							Opens WhatsApp ({VICTORY_PROFILE.phone}) with your items, custom specs, payment choice, and pinned location link ready to send.
+							Opens WhatsApp ({VICTORY_PROFILE.phone}) with your items, UGX total, and pinned delivery location ready to send.
 						</p>
 					</form>
 				</section>
 
 				<section className="pc-sum" aria-label="Order summary">
 					<div className="pc-sum-in">
-						{shown === null ? null : shown.length === 0 ? (
+						{shown.length === 0 ? (
 							<p className="pc-empty">
 								Your bag is empty. <Link to="/">Back to the store</Link>
 							</p>
@@ -774,11 +696,6 @@ export function PreviewCheckout() {
 											<div>
 												<strong style={{ display: "block" }}>{line.title}</strong>
 												{line.detail ? <span className="pc-detail">{line.detail}</span> : null}
-												{line.customSpec?.roster ? (
-													<span className="pc-detail">
-														Squad: {line.customSpec.roster.map((p) => `#${p.number} ${p.name} (${p.size})`).join(" · ")}
-													</span>
-												) : null}
 											</div>
 											<span style={{ fontVariantNumeric: "tabular-nums" }}>
 												{total ? money(total.units, total.money) : ""}
@@ -801,7 +718,7 @@ export function PreviewCheckout() {
 									) : null}
 									<p>
 										<span>{fulfillment === "delivery" ? "Driver Delivery" : "Store Pickup"}</span>
-										<span>Included</span>
+										<span>Arranged on WhatsApp</span>
 									</p>
 									<p className="pc-total">
 										<span>Total</span>

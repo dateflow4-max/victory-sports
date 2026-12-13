@@ -1,4 +1,4 @@
-import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { tabTitle } from "../custom/store";
 import { previewLine } from "../shop/piece-preview";
 import { piecesNow } from "../shop/pieces-now";
@@ -16,7 +16,6 @@ export const Route = createFileRoute("/piece/$slug")({
 	loader: async ({ params }) => {
 		const data = await piecesNow();
 		const piece = data.pieces.find((entry) => entry.slug === params.slug || entry.id === params.slug);
-		if (!piece && !data.unread) throw notFound();
 		return {
 			data,
 			slug: piece?.slug ?? params.slug,

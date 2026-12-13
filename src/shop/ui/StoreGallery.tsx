@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DEFAULT_GALLERY_PHOTOS, type GalleryPhoto } from "../../custom/store-profile";
+import { fetchFirestoreGallery } from "../firestore-store";
 
 const GALLERY_STYLES = `
 .gl-wrap { max-width: 1296px; margin: 0 auto; padding: 28px var(--pad) 72px; }
@@ -37,12 +38,31 @@ export function StoreGallery() {
 	const [zoomSrc, setZoomSrc] = useState<{ src: string; title: string } | null>(null);
 
 	useEffect(() => {
-		try {
-			const extra = JSON.parse(localStorage.getItem("victory_store_gallery") || "[]");
-			if (Array.isArray(extra) && extra.length > 0) {
-				setPhotos([...extra, ...DEFAULT_GALLERY_PHOTOS]);
+		const loadGallery = async () => {
+			const merged = new Map<string, GalleryPhoto>();
+			try {
+				const fsPhotos = await fetchFirestoreGallery();
+				for (const item of fsPhotos) merged.set(item.id, item);
+			} catch {
+				// fallback to local + defaults
 			}
-		} catch {}
+			try {
+				const extra = JSON.parse(localStorage.getItem("victory_store_gallery") || "[]");
+				if (Array.isArray(extra)) {
+					for (const item of extra as GalleryPhoto[]) {
+						if (item?.id && !merged.has(item.id)) merged.set(item.id, item);
+					}
+				}
+			} catch {}
+			for (const def of DEFAULT_GALLERY_PHOTOS) {
+				if (!merged.has(def.id)) merged.set(def.id, def);
+			}
+			setPhotos(Array.from(merged.values()));
+		};
+		void loadGallery();
+		const onUpdate = () => void loadGallery();
+		window.addEventListener("victory:admin-update", onUpdate);
+		return () => window.removeEventListener("victory:admin-update", onUpdate);
 	}, []);
 
 	return (
@@ -55,8 +75,8 @@ export function StoreGallery() {
 						<Link className="m-btn m-btn-line" style={{ minHeight: 44 }} to="/collections/$label" params={{ label: "all" }}>
 							Browse Pieces
 						</Link>
-						<Link className="m-btn" style={{ minHeight: 44 }} to="/customize">
-							Custom Jerseys
+						<Link className="m-btn" style={{ minHeight: 44 }} to="/footwear">
+							Shop Footwear
 						</Link>
 					</div>
 				</header>

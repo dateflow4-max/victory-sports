@@ -5,10 +5,15 @@ import { useCartStore } from "../../lib/cart";
 import { type Amount, checkoutSearchFor } from "../../lib/checkout/order";
 import { priceText } from "./Cards";
 
+const UGX_MONEY = { currency: "ugx", decimals: 0, displayDecimals: 0 };
+
 function lineTotal(line: CartLine): Amount | null {
-	return line.shown
-		? { units: line.shown.units * line.quantity, money: line.shown.money }
-		: null;
+	if (!line.shown) return null;
+	if (line.shown.money.currency === "usd") {
+		const ugxUnits = Math.round((line.shown.units / 100) * 3700);
+		return { units: ugxUnits * line.quantity, money: UGX_MONEY };
+	}
+	return { units: line.shown.units * line.quantity, money: line.shown.money };
 }
 
 function subtotalOf(lines: readonly CartLine[]): Amount | null {
@@ -129,7 +134,7 @@ export function Bag(props: { open: boolean; onClose: () => void }) {
 								<span>{priceText(subtotal)}</span>
 							</div>
 						) : null}
-						<span className="m-note">Pickup & Driver GPS delivery options at checkout.</span>
+						<span className="m-note">Store pickup &amp; Driver GPS delivery at WhatsApp checkout.</span>
 						<Link
 							className="m-btn m-btn-block"
 							style={{ minHeight: 54, fontSize: 15 }}

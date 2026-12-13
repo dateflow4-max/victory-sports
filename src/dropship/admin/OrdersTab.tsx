@@ -70,15 +70,15 @@ function statusTone(status: CustomOrderStatus): "good" | "caution" | undefined {
 }
 
 function formatMoney(units: number): string {
-	return `$${(units / 100).toFixed(2)}`;
+	return `UGX ${Math.round(units).toLocaleString("en-US")}`;
 }
 
 function buildProductionSpec(order: CustomOrderRecord): string {
 	const lines = [
 		`ORDER ${order.id} — ${formatMoney(order.payment.totalUnits)} (${ORDER_STATUS_LABELS[order.status]})`,
-		`Customer: ${order.customer.name} · ${order.customer.phone} · ${order.customer.email}`,
-		`Payment: ${order.payment.label}${order.payment.mobileNumber ? ` (${order.payment.mobileNumber})` : ""}${order.payment.promoCode ? ` · Promo ${order.payment.promoCode}` : ""}`,
-		`Fulfillment: ${order.fulfillment === "pickup" ? "Store Pickup" : "Driver GPS Delivery"}`,
+		`Customer: ${order.customer.name} · ${order.customer.phone}${order.customer.email ? ` · ${order.customer.email}` : ""}`,
+		`Order Channel: ${order.payment.label}${order.payment.promoCode ? ` · Promo ${order.payment.promoCode}` : ""}`,
+		`Fulfillment: ${order.fulfillment === "pickup" ? "Store Pickup (Arua Park Plaza)" : "Driver GPS Delivery"}`,
 	];
 	if (order.deliveryAddress) {
 		lines.push(
@@ -153,22 +153,22 @@ function VictoryCustomOrdersPanel() {
 
 	const handleCreateDemoOrder = async () => {
 		setCreatingDemo(true);
-		const lat = 40.748817;
-		const lng = -73.985428;
+		const lat = 0.3136;
+		const lng = 32.5811;
 		const demo: CustomOrderRecord = {
 			id: createOrderId(),
 			createdAt: new Date().toISOString(),
 			status: "pending",
 			customer: {
-				name: "Jordan Mensah",
-				email: "jordan.mensah@example.com",
-				phone: "+1 555-019-4827",
+				name: "Jordan Kato",
+				email: "jordan.kato@example.com",
+				phone: "+256 772 000 111",
 			},
 			fulfillment: "delivery",
 			deliveryAddress: {
-				street: "350 5th Ave, Suite 21",
-				city: "New York, NY",
-				landmark: "Main Lobby Desk",
+				street: "Plot 12 Kampala Road",
+				city: "Kampala",
+				landmark: "Opposite Bank of Uganda",
 				notes: "Call upon arrival for hand-off",
 			},
 			driverLocation: {
@@ -179,38 +179,21 @@ function VictoryCustomOrdersPanel() {
 				capturedAt: new Date().toISOString(),
 			},
 			payment: {
-				method: "momo",
-				label: "MTN MoMo Mobile Pay",
-				mobileNumber: "+1 555-019-4827",
-				reference: `MOMO-${Date.now().toString().slice(-6)}`,
-				totalUnits: 29500,
-				currency: "usd",
+				method: "cash",
+				label: "WhatsApp Order",
+				totalUnits: 340000,
+				currency: "ugx",
 				promoCode: "WELCOME10",
 			},
 			items: [
 				{
 					planId: `demo-jersey-${Date.now().toString(36)}`,
-					title: "Victory Sports Custom Match Kit (RONALDO #7)",
+					title: "Portugal Ronaldo #7 Polo Jersey",
 					quantity: 1,
 					size: "L",
-					image: "/jerseys/blank-back.webp",
-					shown: { units: 12000, money: { currency: "usd", decimals: 2, displayDecimals: 2 } },
-					detail: "Center Panel · White & Forest · #7 RONALDO",
-					customSpec: {
-						category: "custom_jersey",
-						modeLabel: "Build Blank Custom",
-						teamName: "Victory FC",
-						playerName: "RONALDO",
-						playerNumber: "7",
-						sponsorText: "VICTORY",
-						sleeveStyle: "short",
-						pattern: "center-panel",
-						primaryColor: "#145938",
-						secondaryColor: "#F4F1EA",
-						collarColor: "#145938",
-						crestStyle: "shield-gold",
-						size: "L",
-					},
+					image: "/catalog/racing-stripe-football-jersey-front.webp",
+					shown: { units: 145000, money: { currency: "ugx", decimals: 0, displayDecimals: 0 } },
+					detail: "Size L · Back print after confirmation",
 				},
 				{
 					planId: `demo-shoe-${Date.now().toString(36)}`,
@@ -218,18 +201,8 @@ function VictoryCustomOrdersPanel() {
 					quantity: 1,
 					size: "US 10",
 					image: "/footwear/cobalt-runner.webp",
-					shown: { units: 17500, money: { currency: "usd", decimals: 2, displayDecimals: 2 } },
-					detail: "US 10 · Factory White laces · Heel #7",
-					customSpec: {
-						category: "footwear",
-						modeLabel: "Custom Footwear & Jewelry",
-						shoeModel: "Cobalt Air Runner",
-						shoeColorway: "Signature Cobalt",
-						playerNumber: "7",
-						charms: ["Gold Engraved Lace Plate"],
-						engraving: "VS-7",
-						size: "US 10",
-					},
+					shown: { units: 195000, money: { currency: "ugx", decimals: 0, displayDecimals: 0 } },
+					detail: "Match Fit Footwear · US 10 · Signature Cobalt",
 				},
 			],
 		};

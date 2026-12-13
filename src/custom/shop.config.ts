@@ -12,7 +12,7 @@
 export type Review = { quote: string; who: string; fit: string };
 // The header and footer's links, to the store's own pages.
 export type NavLink =
-	| { label: string; to: "/" | "/customize" | "/footwear" | "/gallery" | "/pages/about-us" | "/pages/contact" }
+	| { label: string; to: "/" | "/footwear" | "/gallery" | "/pages/about-us" | "/pages/contact" }
 	| { label: string; to: "/collections/$label"; params: { label: string } };
 
 export const SHOP = {
@@ -25,13 +25,13 @@ export const SHOP = {
 	// (src/shop/rack.ts); these are only its words.
 	rack: {
 		// The one line under the rack: when new pieces go up. Keep it true.
-		drop: "New rack every Friday · Custom jerseys & team kits",
+		drop: "New rack every Friday · Kampala Shop A2-144",
 	},
 
 	// The header's links (the logo goes home). Keep single-line links.
 	nav: [
 		{ label: "Products", to: "/collections/$label", params: { label: "all" } },
-		{ label: "Custom Jerseys", to: "/customize" },
+		{ label: "Footwear", to: "/footwear" },
 		{ label: "Gallery", to: "/gallery" },
 		{ label: "About", to: "/pages/about-us" },
 		{ label: "Contact", to: "/pages/contact" },

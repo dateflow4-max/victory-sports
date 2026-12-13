@@ -5,14 +5,15 @@ import { useCartStore } from "../../lib/cart";
 import { type Amount, money } from "../../lib/checkout/order";
 import type { CatalogItem } from "../catalog.server";
 import { type Kind, kindOf, packCount, photosFor, sortSizes, swatchOf, valueOf, valuesOf } from "../pieces";
+import { triggerFlyToBag } from "./bag-motion";
 
-/** Adds one of an option to the bag and opens it. */
+/** Adds one of an option to the bag and triggers fly-to-bag animation. */
 export function useAddToBag() {
 	const addLine = useCartStore((state) => state.addLine);
 	const openCart = useCartStore((state) => state.openCart);
 	return (
 		line: { planId: string; title: string; image: string | null; price: Amount | null } & Pick<CartLine, "detail" | "slug" | "color" | "size"> & { kind?: Kind },
-		options: { open?: boolean } = {},
+		options: { open?: boolean; sourceEl?: Element | null } = {},
 	) => {
 		addLine({
 			planId: line.planId,
@@ -26,7 +27,8 @@ export function useAddToBag() {
 			color: line.color,
 			size: line.size,
 		});
-		if (options.open !== false) openCart();
+		triggerFlyToBag(options.sourceEl ?? null, line.image);
+		if (options.open === true) openCart();
 	};
 }
 
@@ -78,20 +80,23 @@ export function ProductCard(props: { item: CatalogItem; color?: string | null; a
 			(!length || valueOf(variant.attributes, "length") === length) &&
 			(!pack || valueOf(variant.attributes, "pack") === pack),
 	);
-	const addSize = (size: string) => {
+	const addSize = (size: string, sourceEl?: Element | null) => {
 		const variant = inColor.find((entry) => valueOf(entry.attributes, "size") === size);
 		if (!variant?.available) return;
-		add({
-			planId: variant.planId,
-			title: item.title,
-			detail: [color, size, length, pack].filter(Boolean).join(" · "),
-			image: photos[0] ?? item.image,
-			price: variant.price,
-			kind,
-			slug: item.slug,
-			color: color ?? undefined,
-			size,
-		});
+		add(
+			{
+				planId: variant.planId,
+				title: item.title,
+				detail: [color, size, length, pack].filter(Boolean).join(" · "),
+				image: photos[0] ?? item.image,
+				price: variant.price,
+				kind,
+				slug: item.slug,
+				color: color ?? undefined,
+				size,
+			},
+			{ sourceEl },
+		);
 	};
 	const quick = item.quick;
 	const search = color ? { color } : {};
@@ -114,7 +119,7 @@ export function ProductCard(props: { item: CatalogItem; color?: string | null; a
 										type="button"
 										disabled={!variant?.available}
 										aria-label={`Add ${item.title}${color ? ` in ${color}` : ""}, size ${size}${variant?.available ? "" : ", sold out"}`}
-										onClick={() => addSize(size)}
+										onClick={(e) => addSize(size, e.currentTarget)}
 									>
 										{size}
 									</button>
@@ -127,7 +132,12 @@ export function ProductCard(props: { item: CatalogItem; color?: string | null; a
 						<button
 							type="button"
 							className="m-btn m-btn-block"
-							onClick={() => add({ planId: quick.planId, title: item.title, image: photos[0] ?? item.image, price: quick.price, kind, slug: item.slug })}
+							onClick={(e) =>
+								add(
+									{ planId: quick.planId, title: item.title, image: photos[0] ?? item.image, price: quick.price, kind, slug: item.slug },
+									{ sourceEl: e.currentTarget },
+								)
+							}
 						>
 							Add to bag
 						</button>

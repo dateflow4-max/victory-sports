@@ -1,4 +1,10 @@
 import type { CartLine } from "../lib/cart-migrate";
+import { ADMIN_EMAIL, auth } from "../lib/firebase";
+import {
+	createFirestoreOrder,
+	fetchFirestoreOrders,
+	updateFirestoreOrderStatus,
+} from "./firestore-store";
 
 export type FulfillmentMethod = "pickup" | "delivery";
 
@@ -106,6 +112,13 @@ export function updateLocalOrderStatus(id: string, status: CustomOrderStatus): v
 
 export async function submitCustomOrder(order: CustomOrderRecord): Promise<CustomOrderRecord> {
 	saveLocalOrder(order);
+	if (typeof window !== "undefined") {
+		try {
+			await createFirestoreOrder(order);
+		} catch {
+			// Firestore failure does not block WhatsApp order handoff
+		}
+	}
 	try {
 		const response = await fetch("/api/custom-orders", {
 			method: "POST",
@@ -124,25 +137,38 @@ export async function submitCustomOrder(order: CustomOrderRecord): Promise<Custo
 
 export async function fetchAllCustomOrders(): Promise<CustomOrderRecord[]> {
 	const local = readLocalOrders();
+	const merged = new Map<string, CustomOrderRecord>();
+
+	if (typeof window !== "undefined" && auth.currentUser?.email === ADMIN_EMAIL) {
+		try {
+			const fsOrders = await fetchFirestoreOrders();
+			for (const item of fsOrders) merged.set(item.id, item);
+		} catch {
+			// fallback to API / local
+		}
+	}
+
 	try {
 		const response = await fetch("/api/custom-orders", { cache: "no-store" });
 		if (response.ok) {
 			const data = (await response.json()) as { orders?: CustomOrderRecord[] };
 			if (Array.isArray(data.orders)) {
-				const merged = new Map<string, CustomOrderRecord>();
-				for (const item of data.orders) merged.set(item.id, item);
-				for (const item of local) {
+				for (const item of data.orders) {
 					if (!merged.has(item.id)) merged.set(item.id, item);
 				}
-				return Array.from(merged.values()).sort(
-					(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-				);
 			}
 		}
 	} catch {
 		// fallback to local
 	}
-	return local;
+
+	for (const item of local) {
+		if (!merged.has(item.id)) merged.set(item.id, item);
+	}
+
+	return Array.from(merged.values()).sort(
+		(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+	);
 }
 
 export async function changeCustomOrderStatus(
@@ -150,6 +176,13 @@ export async function changeCustomOrderStatus(
 	status: CustomOrderStatus,
 ): Promise<void> {
 	updateLocalOrderStatus(id, status);
+	if (typeof window !== "undefined" && auth.currentUser?.email === ADMIN_EMAIL) {
+		try {
+			await updateFirestoreOrderStatus(id, status);
+		} catch {
+			// offline or not in Firestore yet
+		}
+	}
 	try {
 		await fetch("/api/custom-orders", {
 			method: "POST",

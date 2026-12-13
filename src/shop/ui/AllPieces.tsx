@@ -2,23 +2,24 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { SHOP } from "../../custom/shop.config";
 import type { Catalog } from "../catalog.server";
+import { loadStoreCategories, type StoreCategory } from "../categories";
 import { devCatalogItems, readStoredCustomPieces } from "../dev-catalog";
 import { pieceOf } from "../rack";
 import { priceText } from "./Cards";
 import { SHOE_MODELS } from "./FootwearStudio";
 import { PhonePhoto } from "./PhonePhoto";
 
-type ProductTab = "all" | "apparel" | "footwear" | "gear";
-
 const GRID_STYLES = `
 .g-root { max-width: 1296px; margin: 0 auto; padding: 24px 48px 72px; }
-.g-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; }
-.g-title-group { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-.g-title { font-size: clamp(28px, 3vw, 40px); font-weight: 500; letter-spacing: -.02em; line-height: 1.05; }
-.g-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--soft); border-radius: 10px; border: 1px solid var(--line); }
-.g-tab { height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: background .2s, color .2s; cursor: pointer; }
-.g-tab[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-.g-search { height: 42px; width: min(320px, 100%); padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); font-size: 14px; color: var(--ink); outline: none; }
+.g-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; }
+.g-title-group { display: flex; flex-direction: column; gap: 8px; flex: 1 1 420px; min-width: 0; max-width: 100%; }
+.g-title { font-size: clamp(26px, 2.8vw, 38px); font-weight: 500; letter-spacing: -.025em; line-height: 1.05; }
+.g-tabs { display: flex; flex-wrap: nowrap; align-items: center; gap: 18px; width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; border-bottom: 1px solid var(--line); }
+.g-tabs::-webkit-scrollbar { display: none; }
+.g-tab { position: relative; flex: none; height: 32px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent; font-size: 12.5px; letter-spacing: .01em; font-weight: 500; color: var(--muted); white-space: nowrap; transition: color .18s ease, border-color .18s ease; cursor: pointer; }
+.g-tab:hover { color: var(--ink); }
+.g-tab[aria-pressed="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
+.g-search { height: 36px; width: min(290px, 100%); padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); font-size: 13px; color: var(--ink); outline: none; }
 .g-search:focus { border-color: var(--ink); background: var(--paper); }
 .g-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px 16px; margin: 28px 0 0; padding: 0; list-style: none; }
 .g-card { display: flex; flex-direction: column; gap: 4px; }
@@ -63,22 +64,52 @@ const CATEGORY_LABEL: Record<string, string> = {
 	cleat: "Cleat",
 };
 
-export function AllPieces(props: { catalog: Catalog }) {
+export function AllPieces(props: {
+	catalog: Catalog;
+	initialTab?: string;
+	initialQuery?: string;
+}) {
 	const [extraItems, setExtraItems] = useState<Catalog["items"]>([]);
-	const [searchQuery, setSearchQuery] = useState("");
-	const [tab, setTab] = useState<ProductTab>("all");
+	const [searchQuery, setSearchQuery] = useState(props.initialQuery ?? "");
+	const [tab, setTab] = useState<string>(props.initialTab ?? "all");
+	const [categories, setCategories] = useState<StoreCategory[]>(() => loadStoreCategories());
 
 	useEffect(() => {
-		const local = readStoredCustomPieces();
-		if (local.length === 0) return;
-		const existingSlugs = new Set(props.catalog.items.map((entry) => entry.slug));
-		const additions = devCatalogItems().filter(
-			(item) => local.some((c) => c.slug === item.slug) && !existingSlugs.has(item.slug),
-		);
-		if (additions.length > 0) setExtraItems(additions);
-	}, [props.catalog.items]);
+		if (props.initialTab) setTab(props.initialTab);
+	}, [props.initialTab]);
 
-	const allItems = [...extraItems, ...props.catalog.items];
+	useEffect(() => {
+		if (typeof props.initialQuery === "string") setSearchQuery(props.initialQuery);
+	}, [props.initialQuery]);
+
+	useEffect(() => {
+		const syncExtra = () => {
+			const local = readStoredCustomPieces();
+			if (local.length === 0) {
+				setExtraItems([]);
+				return;
+			}
+			const additions = devCatalogItems().filter((item) =>
+				local.some((c) => c.slug === item.slug),
+			);
+			setExtraItems(additions);
+		};
+		const syncCats = () => setCategories(loadStoreCategories());
+		syncExtra();
+		window.addEventListener("victory:admin-update", syncExtra);
+		window.addEventListener("victory:categories-update", syncCats);
+		return () => {
+			window.removeEventListener("victory:admin-update", syncExtra);
+			window.removeEventListener("victory:categories-update", syncCats);
+		};
+	}, []);
+
+	const allMap = new Map<string, Catalog["items"][number]>();
+	for (const item of extraItems) allMap.set(item.slug, item);
+	for (const item of props.catalog.items) {
+		if (!allMap.has(item.slug)) allMap.set(item.slug, item);
+	}
+	const allItems = Array.from(allMap.values());
 	const pieces = allItems
 		.map((item) => ({
 			...pieceOf(item),
@@ -88,22 +119,44 @@ export function AllPieces(props: { catalog: Catalog }) {
 
 	const q = searchQuery.trim().toLowerCase();
 
-	const filteredPieces =
-		tab === "footwear"
-			? []
-			: pieces.filter((piece) => {
-					const isGear = piece.tag === "gear";
-					if (tab === "apparel" && isGear) return false;
-					if (tab === "gear" && !isGear) return false;
-					if (!q) return true;
-					return (
-						piece.title.toLowerCase().includes(q) ||
-						(piece.size && piece.size.toLowerCase().includes(q)) ||
-						(piece.details && piece.details.toLowerCase().includes(q)) ||
-						(piece.era && piece.era.toLowerCase().includes(q)) ||
-						(isGear && "ball balls shin guards gear".includes(q))
-					);
-				});
+	const filteredPieces = pieces.filter((piece) => {
+		const isGear = piece.tag === "gear" || piece.category === "gear";
+		const isFootwear = piece.category === "footwear";
+		const isRetro =
+			!isGear &&
+			!isFootwear &&
+			/70s|80s|90s|00s|y2k|retro|vintage/i.test(`${piece.era ?? ""} ${piece.title}`);
+		const isTeamKit =
+			piece.category === "team_kits" ||
+			/ronaldo|messi|bellingham|saka|portugal|arsenal|real madrid|barcelona|brazil|argentina|fc|united|club|jersey/i.test(
+				`${piece.title} ${piece.details ?? ""}`,
+			);
+
+		if (tab === "all") {
+			// show all
+		} else if (tab === "jersey" || tab === "apparel") {
+			if (isGear || isFootwear) return false;
+		} else if (tab === "team_kits") {
+			if (!isTeamKit) return false;
+		} else if (tab === "retro") {
+			if (!isRetro) return false;
+		} else if (tab === "footwear") {
+			if (!isFootwear) return false;
+		} else if (tab === "gear") {
+			if (!isGear) return false;
+		} else {
+			if (piece.category !== tab) return false;
+		}
+
+		if (!q) return true;
+		return (
+			piece.title.toLowerCase().includes(q) ||
+			(piece.size && piece.size.toLowerCase().includes(q)) ||
+			(piece.details && piece.details.toLowerCase().includes(q)) ||
+			(piece.era && piece.era.toLowerCase().includes(q)) ||
+			(isGear && "ball balls shin guards gear".includes(q))
+		);
+	});
 
 	const shownPieces = [
 		...filteredPieces.filter((piece) => piece.available),
@@ -111,7 +164,7 @@ export function AllPieces(props: { catalog: Catalog }) {
 	];
 
 	const shownShoes =
-		tab === "apparel" || tab === "gear"
+		tab !== "all" && tab !== "footwear"
 			? []
 			: SHOE_MODELS.filter((shoe) => {
 					if (!q) return true;
@@ -132,22 +185,15 @@ export function AllPieces(props: { catalog: Catalog }) {
 					<div className="g-title-group">
 						<h1 className="g-title">{SHOP.products.title}</h1>
 						<div className="g-tabs" role="group" aria-label="Filter products">
-							{(
-								[
-									["all", "All"],
-									["apparel", "Jerseys & Apparel"],
-									["footwear", "Footwear"],
-									["gear", "Balls & Gear"],
-								] as const
-							).map(([id, label]) => (
+							{categories.map((c) => (
 								<button
-									key={id}
+									key={c.id}
 									type="button"
 									className="g-tab"
-									aria-pressed={tab === id}
-									onClick={() => setTab(id)}
+									aria-pressed={tab === c.id}
+									onClick={() => setTab(c.id)}
 								>
-									{label}
+									{c.label}
 								</button>
 							))}
 						</div>
@@ -218,7 +264,7 @@ export function AllPieces(props: { catalog: Catalog }) {
 									</span>
 									<span className="g-name">{shoe.name}</span>
 									<span className="g-line">
-										<span>${shoe.basePrice}</span>
+										<span>UGX {shoe.basePrice.toLocaleString("en-US")}</span>
 										<span>{CATEGORY_LABEL[shoe.category] ?? shoe.category}</span>
 									</span>
 								</Link>

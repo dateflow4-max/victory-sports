@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { SHOP } from "../../custom/shop.config";
 import { STORE_CONFIG } from "../../custom/store.config";
@@ -165,7 +165,13 @@ export function ShopHeader(props: {
 					<Lockup name={props.storeName} />
 				</Link>
 				<div className="m-actions">
-					<button type="button" className="m-bag-btn" onClick={props.onCartOpen} aria-label={`Open bag, ${props.cartCount} items`}>
+					<button
+						type="button"
+						className="m-bag-btn"
+						data-bag-target="desktop"
+						onClick={props.onCartOpen}
+						aria-label={`Open bag, ${props.cartCount} items`}
+					>
 						Bag ({props.cartCount})
 					</button>
 				</div>
@@ -183,14 +189,18 @@ export function ShopHeader(props: {
 
 const SOCIAL_NAMES = { instagram: "Instagram", tiktok: "TikTok", pinterest: "Pinterest" } as const;
 
-export function ShopFooter(props: { storeName: string }) {
+export function ShopFooter(props: {
+	storeName: string;
+	canInstall?: boolean;
+	onInstall?: () => void;
+}) {
 	const socials = Object.entries(SHOP.footer.socials).filter(([, href]) => href.trim());
 	// shop: one row of links, the © line and the socials; nothing decorative.
 	return (
 		<footer className="m-foot">
 			<nav className="m-foot-links" aria-label="Help">
 				<Link to="/collections/$label" params={{ label: "all" }}>Products</Link>
-				<Link to="/customize">Custom Jerseys</Link>
+				<Link to="/footwear">Footwear</Link>
 				<Link to="/gallery">Gallery</Link>
 				<Link to="/track">Track your order</Link>
 				<a href="/policies/shipping-policy">Shipping</a>
@@ -199,6 +209,24 @@ export function ShopFooter(props: { storeName: string }) {
 				<Link to="/pages/contact">Contact</Link>
 				<a href="/policies/privacy-policy">Privacy</a>
 				<a href="/policies/terms-of-service">Terms</a>
+				{props.canInstall && props.onInstall ? (
+					<button
+						type="button"
+						onClick={props.onInstall}
+						style={{
+							background: "none",
+							border: "none",
+							padding: 0,
+							font: "inherit",
+							letterSpacing: "inherit",
+							textTransform: "inherit",
+							color: "var(--accent)",
+							fontWeight: 700,
+						}}
+					>
+						Install App
+					</button>
+				) : null}
 			</nav>
 			<div className="m-foot-base">
 				<span>
@@ -213,5 +241,151 @@ export function ShopFooter(props: { storeName: string }) {
 				</nav>
 			</div>
 		</footer>
+	);
+}
+
+export function MobileBottomNav(props: { cartCount: number; onCartOpen: () => void }) {
+	const navigate = useNavigate();
+	const [sheet, setSheet] = useState<"none" | "categories" | "search">("none");
+	const [searchText, setSearchText] = useState("");
+
+	const toggleSheet = (next: "categories" | "search") => {
+		setSheet((cur) => (cur === next ? "none" : next));
+	};
+
+	return (
+		<>
+			{sheet !== "none" ? (
+				<div className="m-mobile-sheet-backdrop" onClick={() => setSheet("none")}>
+					<div
+						className="m-mobile-sheet"
+						role="dialog"
+						aria-label={sheet === "categories" ? "Browse categories" : "Search products"}
+						onClick={(e) => e.stopPropagation()}
+					>
+						{sheet === "categories" ? (
+							<div className="m-mobile-cats">
+								<div className="m-mobile-sheet-head">
+									<span>Categories</span>
+									<button type="button" onClick={() => setSheet("none")} aria-label="Close categories">
+										Close
+									</button>
+								</div>
+								<Link
+									to="/collections/$label"
+									params={{ label: "all" }}
+									search={{ cat: "all" }}
+									onClick={() => setSheet("none")}
+								>
+									All Pieces
+								</Link>
+								<Link
+									to="/collections/$label"
+									params={{ label: "all" }}
+									search={{ cat: "apparel" }}
+									onClick={() => setSheet("none")}
+								>
+									Jerseys &amp; Clubs
+								</Link>
+								<Link
+									to="/collections/$label"
+									params={{ label: "all" }}
+									search={{ cat: "retro" }}
+									onClick={() => setSheet("none")}
+								>
+									Retro &amp; Vintage Kits
+								</Link>
+								<Link to="/footwear" onClick={() => setSheet("none")}>
+									Boots &amp; Footwear
+								</Link>
+								<Link
+									to="/collections/$label"
+									params={{ label: "all" }}
+									search={{ cat: "gear" }}
+									onClick={() => setSheet("none")}
+								>
+									Balls &amp; Match Gear
+								</Link>
+								<Link to="/gallery" onClick={() => setSheet("none")}>
+									Store Gallery
+								</Link>
+							</div>
+						) : (
+							<form
+								className="m-mobile-search-form"
+								onSubmit={(e) => {
+									e.preventDefault();
+									const q = searchText.trim();
+									setSheet("none");
+									void navigate({
+										to: "/collections/$label",
+										params: { label: "all" },
+										search: q ? { q } : {},
+									});
+								}}
+							>
+								<div className="m-mobile-sheet-head">
+									<span>Search Store</span>
+									<button type="button" onClick={() => setSheet("none")} aria-label="Close search">
+										Close
+									</button>
+								</div>
+								<div className="m-mobile-search-row">
+									<input
+										type="search"
+										autoFocus
+										placeholder="Jerseys, boots, balls, shin guards..."
+										value={searchText}
+										onChange={(e) => setSearchText(e.target.value)}
+										aria-label="Search store"
+									/>
+									<button type="submit">Go</button>
+								</div>
+							</form>
+						)}
+					</div>
+				</div>
+			) : null}
+
+			<nav className="m-bottom-nav" aria-label="Mobile Navigation">
+				<Link to="/" className="m-bnav-item" aria-label="Home rack" onClick={() => setSheet("none")}>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
+				</Link>
+				<button
+					type="button"
+					className="m-bnav-item"
+					aria-label="Categories"
+					aria-expanded={sheet === "categories"}
+					onClick={() => toggleSheet("categories")}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /></svg>
+				</button>
+				<button
+					type="button"
+					className="m-bnav-item"
+					aria-label="Search"
+					aria-expanded={sheet === "search"}
+					onClick={() => toggleSheet("search")}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" /></svg>
+				</button>
+				<Link to="/footwear" className="m-bnav-item" aria-label="Footwear" onClick={() => setSheet("none")}>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16l4-4 4 4 4-4 4 4" /><path d="M2 19h20" /></svg>
+				</Link>
+				<button
+					type="button"
+					className="m-bnav-item"
+					aria-label={`Bag, ${props.cartCount} items`}
+					data-bag-target="mobile"
+					onClick={() => {
+						setSheet("none");
+						props.onCartOpen();
+					}}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
+					{props.cartCount > 0 ? <span className="m-bnav-badge">{props.cartCount}</span> : null}
+				</button>
+			</nav>
+		</>
 	);
 }

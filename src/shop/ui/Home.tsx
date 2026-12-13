@@ -1,13 +1,11 @@
-import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { SHOP } from "../../custom/shop.config";
-import { keepLinkCodes } from "../../lib/checkout/link-codes";
 import type { HomeData } from "../catalog.functions";
-import { signUp } from "../signup.functions";
 import { Stars } from "./Cards";
 import { ProductPageView } from "./Pages";
 
 // The home page is the store's product: its photos, options, packs and buy
-// buttons (Pages.tsx `ProductPageView`), then reviews and the email signup.
+// buttons (Pages.tsx `ProductPageView`), then reviews and the Browse Store section.
 // The product is the first one in the catalog's order; its words come from
 // Whop and src/custom/catalog.config.ts, the rest from
 // src/custom/shop.config.ts.
@@ -52,80 +50,17 @@ export function Reviews() {
 }
 
 export function Signup() {
-	const signup = SHOP.signup;
-	const [email, setEmail] = useState("");
-	const [state, setState] = useState<"idle" | "busy" | "done" | "email" | "failed">("idle");
-	const [code, setCode] = useState<string | null>(null);
-	const [copied, setCopied] = useState(false);
-	const submit = async () => {
-		setState("busy");
-		try {
-			const answer = await signUp({ data: { email, page: window.location.href } });
-			if (!answer.ok) {
-				setState(answer.reason);
-				return;
-			}
-			setCode(answer.code || null);
-			// The welcome code goes with every checkout from this tab.
-			if (answer.code) keepLinkCodes({ promoCode: answer.code }, () => window.sessionStorage);
-			setState("done");
-		} catch {
-			setState("failed");
-		}
-	};
 	return (
-		<section className="m-signup">
-			<div className="m-signup-copy">
-				<h2 className="m-h2">{signup.title}</h2>
+		<section className="m-signup" style={{ textAlign: "center", justifyContent: "center", flexDirection: "column", gap: 20, paddingBlock: 80 }}>
+			<div className="m-signup-copy" style={{ textAlign: "center", maxWidth: 600 }}>
+				<h2 className="m-h2" style={{ textTransform: "uppercase", fontSize: "clamp(28px, 3.5vw, 48px)" }}>Explore Every Piece</h2>
+				<span className="m-signup-note" style={{ fontSize: 16, display: "block", marginTop: 8 }}>
+					Discover our full collection of vintage match jerseys, outerwear, footwear, and pro match gear.
+				</span>
 			</div>
-			{state === "done" ? (
-				<div className="m-signup-done" aria-live="polite">
-					{code ? (
-						<>
-							<span className="m-signup-note" style={{ fontSize: 14 }}>
-								{signup.success}
-							</span>
-							<div style={{ display: "flex", gap: 8 }}>
-								<span className="m-code">{code}</span>
-								<button
-									type="button"
-									className="m-btn m-btn-light"
-									onClick={() => {
-										void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => setCopied(false));
-									}}
-								>
-									{copied ? "Copied" : "Copy"}
-								</button>
-							</div>
-							<span className="m-signup-note">{signup.note}</span>
-						</>
-					) : (
-						<span className="m-signup-note" style={{ fontSize: 15 }}>
-							You're on the list.
-						</span>
-					)}
-				</div>
-			) : (
-				<form
-					onSubmit={(event) => {
-						event.preventDefault();
-						void submit();
-					}}
-				>
-					<label htmlFor="m-email" className="m-sr">
-						Email address
-					</label>
-					<input id="m-email" type="email" required autoComplete="email" placeholder="Email address" value={email} onChange={(event) => setEmail(event.target.value)} />
-					<button type="submit" className="m-btn m-btn-light" disabled={state === "busy"}>
-						{state === "busy" ? "Signing up" : "Sign up"}
-					</button>
-					{state === "email" || state === "failed" ? (
-						<span role="alert" className="m-signup-note" style={{ flexBasis: "100%", fontSize: 13 }}>
-							{state === "email" ? "That email doesn't look right. Check it and try again." : "That didn't go through. Try again in a moment."}
-						</span>
-					) : null}
-				</form>
-			)}
+			<Link className="m-btn m-btn-light" to="/collections/$label" params={{ label: "all" }} style={{ minWidth: 200, fontSize: 15, fontWeight: 700 }}>
+				Browse Store →
+			</Link>
 		</section>
 	);
 }

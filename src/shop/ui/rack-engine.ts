@@ -465,7 +465,7 @@ export function startRack(root: HTMLElement, options: RackOptions): RackEngine {
 		tagState.vel += -0.05 * tagState.angle;
 		tagState.vel *= 0.94;
 		tagState.angle = Math.max(-0.6, Math.min(0.6, tagState.angle + tagState.vel));
-		tag.style.transform = `rotate(${tagState.angle}rad)${innerWidth <= NARROW ? " scale(0.8)" : ""}`;
+		tag.style.transform = `rotate(${tagState.angle}rad)${innerWidth <= NARROW ? " scale(0.68)" : " scale(0.86)"}`;
 	}
 
 	// cursor tag over garments

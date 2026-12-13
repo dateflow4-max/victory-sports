@@ -45,6 +45,10 @@ export type ShopMeta = {
 	tagSize: string | null;
 	/** The gallery is a front-to-side frame sequence to animate, not photos. */
 	frames: boolean;
+	/** Whether to display on the animated home page rack ("0" hides from rack). */
+	rack: boolean;
+	/** Optional category hint ("jersey", "shirt", "pants", "outerwear", "footwear", "gear"). */
+	category: string | null;
 };
 
 const TEXT_LIMIT = 80;
@@ -96,5 +100,7 @@ export function shopMeta(metadata: unknown): ShopMeta {
 		inseam: inches(read.inseam),
 		tagSize: text(read.tag_size, SHORT_LIMIT),
 		frames: text(read.frames) === "1",
+		rack: text(read.rack) !== "0",
+		category: text(read.category, SHORT_LIMIT),
 	};
 }

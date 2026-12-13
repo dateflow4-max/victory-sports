@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { SHOP } from "../../custom/shop.config";
 import { useCartStore } from "../../lib/cart";
-import type { Piece } from "../rack";
+import { devCatalogItems } from "../dev-catalog";
+import { onTheRack, type Piece } from "../rack";
 import type { RackData } from "../rack.functions";
 import { BackLink } from "./Back";
 import { priceText, useAddToBag } from "./Cards";
@@ -22,9 +23,9 @@ import { type RackEngine, startRack } from "./rack-engine";
 const RACK_STYLES = `
 .r-root {
 	position: relative; display: grid; grid-template-rows: minmax(0, 1fr);
-	height: calc(100svh - 98px); min-height: 520px; max-height: 1100px;
+	height: clamp(360px, calc(100svh - 240px), 510px); min-height: 360px; max-height: 520px;
 	padding-inline: var(--pad); overflow: hidden;
-	--gh: clamp(220px, 45vh, 520px); --r-out: cubic-bezier(0.16, 1, 0.3, 1); --r-io: cubic-bezier(0.65, 0, 0.35, 1);
+	--gh: clamp(200px, 38vh, 380px); --r-out: cubic-bezier(0.16, 1, 0.3, 1); --r-io: cubic-bezier(0.65, 0, 0.35, 1);
 	font-size: 14px;
 }
 .r-root .r-g, .r-root .r-nav { background: none; border: 0; padding: 0; }
@@ -54,7 +55,7 @@ const RACK_STYLES = `
 	transition: opacity .45s var(--r-io);
 }
 .r-rail {
-	position: absolute; left: 50%; top: 18%; width: min(1120px, 90%); height: 9px; transform: translateX(-50%); border-radius: 9px; z-index: 1;
+	position: absolute; left: 50%; top: 15%; width: min(1120px, 90%); height: 9px; transform: translateX(-50%); border-radius: 9px; z-index: 1;
 	background: linear-gradient(180deg, var(--color-rail-1) 0%, var(--color-rail-2) 35%, var(--color-rail-3) 62%, var(--color-rail-4) 82%, var(--color-rail-5) 100%);
 	box-shadow: 0 7px 14px var(--color-shade-10), 0 0 24px rgba(16, 185, 129, 0.18), 0 4px 18px rgba(245, 158, 11, 0.12);
 }
@@ -92,6 +93,10 @@ const RACK_STYLES = `
 .r-g[data-frames] .r-front { transform: translateX(-50%); }
 .r-g[data-frames].on .r-front { transform: translateX(-50%) scaleX(1); }
 .r-g[data-frames].on .r-side { transform: translateX(-50%); }
+/* Single-photo pieces fold narrow into a side profile when hanging on the rail
+   and swing open smoothly into the full front view on hover/tap. */
+.r-g[data-solo="1"] .r-lift .r-side { transform: translateX(-50%) scaleX(.24); filter: brightness(.92); }
+.r-g[data-solo="1"].on .r-lift .r-side { opacity: 0; transform: translateX(-50%) scaleX(1.04); }
 .r-g:focus-visible .r-side { outline: 2px solid var(--accent); outline-offset: 4px; }
 .r-g.sold .r-lift { filter: grayscale(1); opacity: .4; }
 .r-g.sold.on .r-lift { opacity: .62; }
@@ -109,7 +114,7 @@ const RACK_STYLES = `
 .r-caption.show { opacity: 1; transform: translate(-50%, 0); }
 .r-caption span { color: var(--muted); margin-left: 10px; }
 
-.r-drop { position: absolute; left: 0; bottom: 24px; margin: 0; font-size: 11px; letter-spacing: .14em; font-stretch: 112%; font-weight: 700; text-transform: uppercase; }
+.r-drop { position: absolute; left: 0; bottom: 10px; margin: 0; font-size: 11px; letter-spacing: .14em; font-stretch: 112%; font-weight: 700; text-transform: uppercase; }
 .r-empty { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-stretch: 112%; color: var(--muted); }
 
 
@@ -122,27 +127,27 @@ const RACK_STYLES = `
 	filter: drop-shadow(0 26px 30px var(--color-shade-12)); user-select: none; -webkit-user-drag: none; transition: filter .6s, opacity .6s;
 }
 .r-garment.sold img.r-hero { filter: grayscale(1) drop-shadow(0 26px 30px var(--color-shade-08)); opacity: .55; }
-.r-tag { position: absolute; top: 19%; left: 86%; width: 0; height: 0; transform-origin: 0 0; perspective: 420px; opacity: 0; transition: opacity .35s .35s; }
+.r-tag { position: absolute; top: 15%; left: 77%; width: 0; height: 0; transform-origin: 0 0; perspective: 420px; opacity: 0; transition: opacity .35s .35s; }
 .r-pdp.open .r-tag { opacity: 1; }
-.r-string { position: absolute; left: -.5px; top: 0; width: 1px; height: 64px; background: var(--color-string); }
-.r-card { position: absolute; top: 60px; left: -44px; width: 88px; height: 112px; transform-style: preserve-3d; transition: transform .9s var(--r-out); }
+.r-string { position: absolute; left: -.5px; top: 0; width: 1px; height: 38px; background: var(--color-string); }
+.r-card { position: absolute; top: 36px; left: -41px; width: 82px; height: 84px; transform-style: preserve-3d; transition: transform .9s var(--r-out); }
 .r-card.flipped { transform: rotateY(180deg); }
 .r-face {
-	position: absolute; inset: 0; padding: 18px 10px 10px; background: var(--color-tag); color: var(--ink); border-radius: 3px;
-	box-shadow: 0 10px 18px var(--color-shade-14), inset 0 0 0 1px var(--color-shade-06);
-	display: grid; gap: 6px; align-content: start;
-	font-size: 8px; letter-spacing: .12em; text-transform: uppercase; line-height: 1.25;
+	position: absolute; inset: 0; padding: 14px 7px 6px; background: var(--color-tag); color: var(--ink); border-radius: 3px;
+	box-shadow: 0 8px 14px var(--color-shade-14), inset 0 0 0 1px var(--color-shade-06);
+	display: grid; gap: 3px; align-content: start; overflow: hidden;
+	font-size: 7.5px; letter-spacing: .08em; text-transform: uppercase; line-height: 1.2;
 	backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
 .r-face::before {
-	content: ""; position: absolute; top: 6px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px;
+	content: ""; position: absolute; top: 5px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px;
 	border-radius: 50%; background: var(--soft); box-shadow: inset 0 0 0 1px var(--color-shade-25);
 }
-.r-face b { font-family: var(--display); font-weight: 400; color: var(--accent); font-size: 10px; letter-spacing: 0; text-transform: lowercase; line-height: .9; white-space: pre-line; }
-.r-face .r-price { font-size: 15px; font-weight: 700; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
-.r-face .r-num { color: var(--muted); font-variant-numeric: tabular-nums; }
-.r-face.r-back { transform: rotateY(180deg); background: var(--accent); color: var(--accent-ink); align-content: center; justify-items: center; text-align: center; padding-top: 22px; }
-.r-face.r-back strong { font-size: 19px; font-weight: 800; font-stretch: 118%; letter-spacing: .06em; }
+.r-face b { font-family: var(--display); font-weight: 400; color: var(--accent); font-size: 7.5px; letter-spacing: 0; text-transform: lowercase; line-height: .9; white-space: pre-line; }
+.r-face .r-price { font-size: 9px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.r-face .r-num { font-size: 7px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.r-face.r-back { transform: rotateY(180deg); background: var(--accent); color: var(--accent-ink); align-content: center; justify-items: center; text-align: center; padding-top: 16px; }
+.r-face.r-back strong { font-size: 15px; font-weight: 800; font-stretch: 118%; letter-spacing: .06em; }
 .r-face.r-back .r-num { color: var(--accent-ink); opacity: .75; }
 
 .r-info, .r-buy { position: absolute; bottom: 22px; z-index: 3; opacity: 0; transform: translateY(14px); transition: opacity .4s, transform .6s var(--r-out); }
@@ -185,18 +190,10 @@ const RACK_STYLES = `
 }
 .r-toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-/* Extended Swipeable Footwear Stage on Homepage (Zero Instructions, Zero Swipe Buttons) */
+/* Seamless Swipeable Footwear Stage on Homepage (Flows directly below Rack) */
 .r-shoe-showcase {
 	width: 100%;
-	margin: 36px 0 0;
-}
-.r-shoe-showcase-head {
-	max-width: 1400px;
-	margin: 0 auto 14px;
-	padding-inline: var(--pad);
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
+	margin: 0;
 }
 .r-shoe-stage {
 	position: relative;
@@ -205,11 +202,9 @@ const RACK_STYLES = `
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	padding: 28px var(--pad) 26px;
+	padding: 4px var(--pad) 32px;
 	overflow: hidden;
-	background: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.13) 0%, rgba(245, 158, 11, 0.08) 32%, var(--soft) 78%);
-	border-top: 1px solid var(--line);
-	border-bottom: 1px solid var(--line);
+	background: radial-gradient(ellipse 68% 58% at 50% 44%, rgba(16, 185, 129, 0.09) 0%, rgba(245, 158, 11, 0.05) 36%, transparent 74%);
 	touch-action: pan-y;
 	cursor: grab;
 	user-select: none;
@@ -219,10 +214,10 @@ const RACK_STYLES = `
 	position: relative;
 	width: 100%;
 	max-width: 1400px;
-	height: clamp(190px, 32vh, 300px);
+	height: clamp(200px, 30vh, 280px);
 	flex: none;
 	display: flex;
-	align-items: flex-end;
+	align-items: center;
 	justify-content: center;
 	overflow: hidden;
 }
@@ -246,8 +241,9 @@ const RACK_STYLES = `
 	height: 100%;
 	max-height: 100%;
 	display: flex;
-	align-items: flex-end;
+	align-items: center;
 	justify-content: center;
+	padding: 8px 0;
 	overflow: hidden;
 	will-change: transform;
 	animation: r-shoe-enter .34s cubic-bezier(.16, 1, .3, 1) both;
@@ -263,7 +259,7 @@ const RACK_STYLES = `
 	max-width: 100%;
 	max-height: 100%;
 	object-fit: contain;
-	object-position: center bottom;
+	object-position: center center;
 	filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.18));
 	user-select: none;
 	-webkit-user-drag: none;
@@ -324,11 +320,11 @@ const RACK_STYLES = `
 }
 
 @media (max-width: 760px) {
-	.r-root { --gh: min(clamp(200px, 44vh, 440px), 72vw); height: calc(100svh - 90px); min-height: 480px; }
-	.r-backdrop { width: min(360px, 84vw); top: 48%; opacity: 0.18; }
-	.r-rail { width: 100%; top: 20%; }
-	.r-drop { bottom: 20px; left: 50%; transform: translateX(-50%); text-align: center; white-space: nowrap; }
-	.r-caption { bottom: 58px; font-size: 10px; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+	.r-root { --gh: min(clamp(180px, 34vh, 310px), 64vw); height: clamp(320px, 48svh, 390px); min-height: 320px; }
+	.r-backdrop { width: min(360px, 84vw); top: 46%; opacity: 0.18; }
+	.r-rail { width: 100%; top: 17%; }
+	.r-drop { display: none; }
+	.r-caption { bottom: 24px; font-size: 10px; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
 	.r-mini b { width: 34px; font-size: 7.5px; padding: 5px 0 4px; }
 	.r-mini i { margin-left: 17px; }
 	.r-pdp.open { overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -340,9 +336,9 @@ const RACK_STYLES = `
 	.r-buy { top: calc(min(46%, 104vw) + 170px); padding-bottom: 84px; }
 	.r-root .r-nav { top: 24%; width: 44px; height: 44px; }
 	.r-close { top: 0; min-height: 44px; }
-	.r-tag { left: 70%; transform: scale(.8); }
-	.r-shoe-stage { padding: 18px var(--pad) 22px; }
-	.r-shoe-carousel { height: 175px; }
+	.r-tag { left: 74%; top: 12%; transform: scale(.68); }
+	.r-shoe-stage { padding: 4px var(--pad) 24px; }
+	.r-shoe-carousel { height: 180px; }
 	.r-shoe-active { width: 82vw; height: 100%; }
 	.r-shoe-peek { width: 84px; opacity: 0.16; }
 }
@@ -385,11 +381,17 @@ function HomeFootwearShowcase() {
 	const prevShoe = SHOE_MODELS[(activeIndex - 1 + SHOE_MODELS.length) % SHOE_MODELS.length];
 	const nextShoe = SHOE_MODELS[(activeIndex + 1) % SHOE_MODELS.length];
 
+	useEffect(() => {
+		const timer = window.setInterval(() => {
+			if (!isDragging) {
+				setActiveIndex((cur) => (cur + 1) % SHOE_MODELS.length);
+			}
+		}, 4000);
+		return () => window.clearInterval(timer);
+	}, [isDragging]);
+
 	return (
 		<section className="r-shoe-showcase" aria-label="Footwear">
-			<div className="r-shoe-showcase-head" data-fade>
-				<h2 className="m-h2">Footwear</h2>
-			</div>
 			<div
 				className="r-shoe-stage"
 				data-fade
@@ -500,7 +502,7 @@ function HomeFootwearShowcase() {
 				{activeShoe ? (
 					<div className="r-shoe-info">
 						<span className="r-shoe-title">{activeShoe.name}</span>
-						<span className="r-shoe-price">${activeShoe.basePrice}</span>
+						<span className="r-shoe-price">UGX {activeShoe.basePrice.toLocaleString("en-US")}</span>
 					</div>
 				) : null}
 
@@ -522,7 +524,23 @@ export function RackView(props: {
 	/** Called when the shopper opens, swaps or closes a piece. */
 	onOpenSlug?: (slug: string | null, swapped: boolean) => void;
 }) {
-	const { pieces, unread } = props.data;
+	const { unread } = props.data;
+	const [pieces, setPieces] = useState<Piece[]>(props.data.pieces);
+
+	useEffect(() => {
+		setPieces(props.data.pieces);
+	}, [props.data.pieces]);
+
+	useEffect(() => {
+		const refreshFromStore = () => {
+			const next = onTheRack(devCatalogItems());
+			if (next.length > 0) setPieces(next);
+		};
+		refreshFromStore();
+		window.addEventListener("victory:admin-update", refreshFromStore);
+		return () => window.removeEventListener("victory:admin-update", refreshFromStore);
+	}, []);
+
 	const rootRef = useRef<HTMLDivElement>(null);
 	const engineRef = useRef<RackEngine | null>(null);
 	const toastRef = useRef<HTMLDivElement>(null);
@@ -626,6 +644,7 @@ export function RackView(props: {
 									className={entry.available ? "r-g" : "r-g sold"}
 									data-piece={entry.slug}
 									data-frames={entry.frames.length > 2 ? "1" : undefined}
+									data-solo={entry.frames.length <= 2 && entry.side === entry.front ? "1" : undefined}
 									aria-label={`${entry.era ? `${entry.era} ` : ""}${entry.title}${entry.size ? `, size ${entry.size}` : ""}, ${entry.available ? (priceText(entry.price) ?? "") : "sold"}`}
 								>
 									<span className="r-sway">
@@ -650,8 +669,6 @@ export function RackView(props: {
 							</p>
 						) : null}
 					</div>
-
-					{pieces.length > 0 ? <p className="r-drop">{SHOP.rack.drop}</p> : null}
 
 					<section className="r-pdp" data-r="pdp" aria-label="Piece" aria-hidden="true">
 						<BackLink className="m-back r-close" data-r="close" tabIndex={viewOpen ? undefined : -1} />
@@ -712,7 +729,7 @@ export function RackView(props: {
 											<button
 												className="r-pill r-big"
 												type="button"
-												onClick={() => {
+												onClick={(e) => {
 													if (!piece.planId) return;
 													if (inBag) {
 														useCartStore.getState().openCart();
@@ -720,7 +737,7 @@ export function RackView(props: {
 													}
 													add(
 														{ planId: piece.planId, title: piece.title, detail: piece.size ? `Size ${piece.size}` : "", image: piece.front, price: piece.price, slug: piece.slug, size: piece.size ?? undefined },
-														{ open: false },
+														{ open: false, sourceEl: e.currentTarget },
 													);
 													engineRef.current?.kick(0.12);
 													toast(`Added: ${piece.title}`);
@@ -728,6 +745,14 @@ export function RackView(props: {
 											>
 												{inBag ? "In your bag" : SHOP.addLabel}
 											</button>
+											<Link
+												className="r-pill r-big"
+												style={{ background: "transparent", border: "1.5px solid var(--ink)", textAlign: "center" }}
+												to="/customize"
+												search={{ piece: piece.slug }}
+											>
+												Customize
+											</Link>
 										</>
 									)}
 									{piece.details ? (

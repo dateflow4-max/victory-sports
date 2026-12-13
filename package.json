@@ -21,17 +21,20 @@
     "setup:check": "bun scripts/status.ts"
   },
   "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@tailwindcss/vite": "4.3.3",
     "@tanstack/react-devtools": "0.10.13",
     "@tanstack/react-router": "1.170.44",
     "@tanstack/react-router-devtools": "1.167.2",
     "@tanstack/react-start": "1.169.2",
+    "@whop/elements": "1.9.0",
+    "@whop/elements-react": "1.9.0",
+    "@whop/sdk": "2.4.0",
+    "eslint": "^10.17.0",
+    "firebase": "^13.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwindcss": "4.3.3",
-    "@whop/sdk": "2.4.0",
-    "@whop/elements": "1.9.0",
-    "@whop/elements-react": "1.9.0",
     "zustand": "5.0.15"
   },
   "devDependencies": {

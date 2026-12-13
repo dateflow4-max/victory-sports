@@ -44,13 +44,16 @@ function SignOut() {
 			onClick={async () => {
 				setBusy(true);
 				try {
+					if (typeof window !== "undefined") {
+						window.localStorage.removeItem("victory_admin_passcode");
+					}
 					await postAdmin("/api/auth/logout", {});
 				} finally {
-					window.location.assign("/");
+					window.location.assign("/admin");
 				}
 			}}
 		>
-			{busy ? "Signing out..." : "Sign out"}
+			{busy ? "Locking..." : "Lock / Sign out"}
 		</button>
 	);
 }
@@ -63,7 +66,12 @@ export function AdminFrame(props: {
 	return (
 		<AdminPage>
 			<header className="ad-top">
-				<h1>Store admin</h1>
+				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", marginBottom: 12 }}>
+					<h1>Victory Sports Admin</h1>
+					<a href="/" className="ad-link-button" style={{ fontSize: 13 }}>
+						← Storefront
+					</a>
+				</div>
 				<nav aria-label="Admin">
 					<ul className="ad-nav">
 						{PAGES.map((page) => (
@@ -81,14 +89,13 @@ export function AdminFrame(props: {
 				</nav>
 			</header>
 			{props.preview ? (
-				<p className="ad-preview">
-					Dev preview: you aren't signed in, so these pages show only under vite
-					dev, without data, and every admin action answers "not found". Sign
-					in with Whop works on the store's whop.site address.
+				<p className="ad-who">
+					<span>Store Admin Panel · Live Database Connected</span>
+					<SignOut />
 				</p>
 			) : (
 				<p className="ad-who">
-					<span>Signed in{props.name ? ` as ${props.name}` : ""}, the store's owner.</span>
+					<span>Signed in{props.name ? ` as ${props.name}` : " as Store Admin"} · Live Database Active</span>
 					<SignOut />
 				</p>
 			)}

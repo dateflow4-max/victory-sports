@@ -283,25 +283,25 @@ export function AboutView() {
 			<h2>What we offer</h2>
 			<ul>
 				<li>
-					<strong>Archival &amp; Matchday Jerseys:</strong> One-of-one pieces on the rack, or add custom name and number printing to pre-printed club shirts in our{" "}
-					<a href="/customize">Custom Jerseys studio</a>.
+					<strong>Archival &amp; Matchday Jerseys:</strong> One-of-one pieces on the rack and team jerseys in{" "}
+					<a href="/collections/all">All pieces</a>, with custom name and number notes added at checkout.
 				</li>
 				<li>
-					<strong>Full Custom Builds &amp; Team Kits:</strong> Design front, back, colors, team crest, and sponsor marks—for a single custom shirt or an entire squad roster.
+					<strong>Balls &amp; Match Gear:</strong> Pro match footballs and forged carbon shin guards ready for Kampala delivery or pickup.
 				</li>
 				<li>
 					<strong>Footwear Studio:</strong> Browse and swipe cleats and trainers in{" "}
 					<a href="/footwear">Footwear</a>.
 				</li>
 				<li>
-					<strong>Inside the Store:</strong> Take a look around our racks, heat-press studio, and footwear bar in the{" "}
+					<strong>Inside the Store:</strong> Take a look around our racks and footwear bar in the{" "}
 					<a href="/gallery">Store Gallery</a>.
 				</li>
 			</ul>
 			<h2>WhatsApp checkout, pickup &amp; delivery</h2>
 			<ol>
 				<li>
-					Complete checkout directly via WhatsApp with Mobile Money, M-Pesa, Airtel Money, Card, or Pay on Delivery / Pickup.
+					Complete your order directly on WhatsApp with Ugandan Shillings (UGX) pricing and instant order tracking.
 				</li>
 				<li>
 					{VICTORY_PROFILE.pickupNote}
