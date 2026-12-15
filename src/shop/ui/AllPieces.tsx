@@ -2,9 +2,16 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { SHOP } from "../../custom/shop.config";
 import type { Catalog } from "../catalog.server";
-import { loadStoreCategories, type StoreCategory } from "../categories";
-import { devCatalogItems, readStoredCustomPieces } from "../dev-catalog";
+import { DEFAULT_CATEGORIES, loadStoreCategories, type StoreCategory } from "../categories";
+import {
+	BASE_PIECES,
+	devCatalogItems,
+	hasFirestoreCatalogLoaded,
+	readPieceOverrides,
+	readStoredCustomPieces,
+} from "../dev-catalog";
 import { pieceOf } from "../rack";
+import { smartFilterAndSort } from "../smart-search";
 import { priceText } from "./Cards";
 import { SHOE_MODELS } from "./FootwearStudio";
 import { PhonePhoto } from "./PhonePhoto";
@@ -69,10 +76,10 @@ export function AllPieces(props: {
 	initialTab?: string;
 	initialQuery?: string;
 }) {
-	const [extraItems, setExtraItems] = useState<Catalog["items"]>([]);
+	const [catalogTick, setCatalogTick] = useState(0);
 	const [searchQuery, setSearchQuery] = useState(props.initialQuery ?? "");
 	const [tab, setTab] = useState<string>(props.initialTab ?? "all");
-	const [categories, setCategories] = useState<StoreCategory[]>(() => loadStoreCategories());
+	const [categories, setCategories] = useState<StoreCategory[]>(DEFAULT_CATEGORIES);
 
 	useEffect(() => {
 		if (props.initialTab) setTab(props.initialTab);
@@ -83,19 +90,10 @@ export function AllPieces(props: {
 	}, [props.initialQuery]);
 
 	useEffect(() => {
-		const syncExtra = () => {
-			const local = readStoredCustomPieces();
-			if (local.length === 0) {
-				setExtraItems([]);
-				return;
-			}
-			const additions = devCatalogItems().filter((item) =>
-				local.some((c) => c.slug === item.slug),
-			);
-			setExtraItems(additions);
-		};
+		const syncExtra = () => setCatalogTick((t) => t + 1);
 		const syncCats = () => setCategories(loadStoreCategories());
 		syncExtra();
+		syncCats();
 		window.addEventListener("victory:admin-update", syncExtra);
 		window.addEventListener("victory:categories-update", syncCats);
 		return () => {
@@ -105,9 +103,35 @@ export function AllPieces(props: {
 	}, []);
 
 	const allMap = new Map<string, Catalog["items"][number]>();
-	for (const item of extraItems) allMap.set(item.slug, item);
-	for (const item of props.catalog.items) {
-		if (!allMap.has(item.slug)) allMap.set(item.slug, item);
+	const isClientSynced =
+		catalogTick > 0 &&
+		(hasFirestoreCatalogLoaded() ||
+			readStoredCustomPieces().length > 0 ||
+			Object.keys(readPieceOverrides()).length > 0);
+	if (isClientSynced) {
+		const hiddenSlugs = new Set<string>();
+		for (const p of readStoredCustomPieces()) {
+			if (p.hidden) hiddenSlugs.add(p.slug);
+		}
+		for (const [slug, ov] of Object.entries(readPieceOverrides())) {
+			if (ov?.hidden) hiddenSlugs.add(slug);
+		}
+		for (const item of devCatalogItems()) {
+			allMap.set(item.slug, item);
+		}
+		for (const item of props.catalog.items) {
+			if (
+				!hiddenSlugs.has(item.slug) &&
+				!allMap.has(item.slug) &&
+				!BASE_PIECES.some((b) => b.slug === item.slug)
+			) {
+				allMap.set(item.slug, item);
+			}
+		}
+	} else {
+		for (const item of props.catalog.items) {
+			allMap.set(item.slug, item);
+		}
 	}
 	const allItems = Array.from(allMap.values());
 	const pieces = allItems
@@ -117,15 +141,16 @@ export function AllPieces(props: {
 		}))
 		.filter((piece) => piece.front);
 
-	const q = searchQuery.trim().toLowerCase();
+	const q = searchQuery.trim();
 
-	const filteredPieces = pieces.filter((piece) => {
+	const tabFilteredPieces = pieces.filter((piece) => {
 		const isGear = piece.tag === "gear" || piece.category === "gear";
 		const isFootwear = piece.category === "footwear";
 		const isRetro =
 			!isGear &&
 			!isFootwear &&
-			/70s|80s|90s|00s|y2k|retro|vintage/i.test(`${piece.era ?? ""} ${piece.title}`);
+			(piece.category === "retro" ||
+				/70s|80s|90s|00s|y2k|retro|vintage/i.test(`${piece.era ?? ""} ${piece.title}`));
 		const isTeamKit =
 			piece.category === "team_kits" ||
 			/ronaldo|messi|bellingham|saka|portugal|arsenal|real madrid|barcelona|brazil|argentina|fc|united|club|jersey/i.test(
@@ -133,29 +158,37 @@ export function AllPieces(props: {
 			);
 
 		if (tab === "all") {
-			// show all
-		} else if (tab === "jersey" || tab === "apparel") {
-			if (isGear || isFootwear) return false;
+			return true;
+		} else if (tab === "jersey") {
+			return (
+				piece.category === "jersey" ||
+				piece.category === "team_kits" ||
+				/jersey/i.test(piece.title)
+			);
+		} else if (tab === "apparel") {
+			return !isGear && !isFootwear;
 		} else if (tab === "team_kits") {
-			if (!isTeamKit) return false;
+			return isTeamKit;
 		} else if (tab === "retro") {
-			if (!isRetro) return false;
+			return isRetro;
 		} else if (tab === "footwear") {
-			if (!isFootwear) return false;
+			return isFootwear;
 		} else if (tab === "gear") {
-			if (!isGear) return false;
-		} else {
-			if (piece.category !== tab) return false;
+			return isGear;
 		}
+		return piece.category === tab;
+	});
 
-		if (!q) return true;
-		return (
-			piece.title.toLowerCase().includes(q) ||
-			(piece.size && piece.size.toLowerCase().includes(q)) ||
-			(piece.details && piece.details.toLowerCase().includes(q)) ||
-			(piece.era && piece.era.toLowerCase().includes(q)) ||
-			(isGear && "ball balls shin guards gear".includes(q))
-		);
+	const filteredPieces = smartFilterAndSort(tabFilteredPieces, q, (piece) => {
+		const isGear = piece.tag === "gear" || piece.category === "gear";
+		return [
+			piece.title,
+			piece.size,
+			piece.details,
+			piece.era,
+			piece.category,
+			isGear ? "ball football shin guards gear" : "jersey shirt apparel",
+		];
 	});
 
 	const shownPieces = [
@@ -166,14 +199,13 @@ export function AllPieces(props: {
 	const shownShoes =
 		tab !== "all" && tab !== "footwear"
 			? []
-			: SHOE_MODELS.filter((shoe) => {
-					if (!q) return true;
-					return (
-						shoe.name.toLowerCase().includes(q) ||
-						shoe.category.toLowerCase().includes(q) ||
-						shoe.code.toLowerCase().includes(q)
-					);
-				});
+			: smartFilterAndSort(SHOE_MODELS, q, (shoe) => [
+					shoe.name,
+					shoe.category,
+					shoe.code,
+					shoe.subtitle,
+					"footwear boots cleats trainers sneakers shoes",
+				]);
 
 	const nothingFound = shownPieces.length === 0 && shownShoes.length === 0;
 

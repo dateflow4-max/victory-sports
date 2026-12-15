@@ -18,29 +18,77 @@ export const DEFAULT_CATEGORIES: StoreCategory[] = [
 
 const CATEGORIES_KEY = "victory_store_categories";
 
-export function loadStoreCategories(): StoreCategory[] {
-	if (typeof window === "undefined") return DEFAULT_CATEGORIES;
-	try {
-		const raw = window.localStorage.getItem(CATEGORIES_KEY);
-		if (!raw) return DEFAULT_CATEGORIES;
-		const parsed = JSON.parse(raw);
-		if (Array.isArray(parsed) && parsed.length > 0) {
+type GlobalWithCategories = typeof globalThis & {
+	__victoryFirestoreCategories?: StoreCategory[];
+	__victoryFirestoreCatsLoaded?: boolean;
+};
+
+export function setFirestoreCategoriesCache(categories: StoreCategory[]): void {
+	const g = globalThis as GlobalWithCategories;
+	g.__victoryFirestoreCategories = categories;
+	g.__victoryFirestoreCatsLoaded = true;
+	if (typeof window !== "undefined") {
+		try {
 			const map = new Map<string, StoreCategory>();
 			for (const def of DEFAULT_CATEGORIES) map.set(def.id, def);
-			for (const item of parsed) {
-				if (item && typeof item.id === "string" && typeof item.label === "string") {
-					map.set(item.id, { id: item.id, label: item.label, isDefault: item.isDefault ?? false });
+			for (const cat of categories) {
+				if (cat?.id && cat?.label) map.set(cat.id, cat);
+			}
+			window.localStorage.setItem(CATEGORIES_KEY, JSON.stringify(Array.from(map.values())));
+		} catch {
+			// ignore storage error
+		}
+		window.dispatchEvent(new Event("victory:categories-update"));
+		window.dispatchEvent(new Event("victory:admin-update"));
+	}
+}
+
+export function loadStoreCategories(): StoreCategory[] {
+	const g = globalThis as GlobalWithCategories;
+	const map = new Map<string, StoreCategory>();
+	for (const def of DEFAULT_CATEGORIES) map.set(def.id, def);
+
+	if (g.__victoryFirestoreCatsLoaded && Array.isArray(g.__victoryFirestoreCategories)) {
+		for (const item of g.__victoryFirestoreCategories) {
+			if (item && typeof item.id === "string" && typeof item.label === "string") {
+				map.set(item.id, {
+					id: item.id,
+					label: item.label,
+					isDefault: item.isDefault ?? false,
+				});
+			}
+		}
+		return Array.from(map.values());
+	}
+
+	if (typeof window === "undefined") return Array.from(map.values());
+	try {
+		const raw = window.localStorage.getItem(CATEGORIES_KEY);
+		if (raw) {
+			const parsed = JSON.parse(raw);
+			if (Array.isArray(parsed) && parsed.length > 0) {
+				for (const item of parsed) {
+					if (item && typeof item.id === "string" && typeof item.label === "string") {
+						map.set(item.id, {
+							id: item.id,
+							label: item.label,
+							isDefault: item.isDefault ?? false,
+						});
+					}
 				}
 			}
-			return Array.from(map.values());
 		}
 	} catch {
 		// fallback
 	}
-	return DEFAULT_CATEGORIES;
+	return Array.from(map.values());
 }
 
 export function saveStoreCategories(list: StoreCategory[]): void {
+	const g = globalThis as GlobalWithCategories;
+	if (g.__victoryFirestoreCatsLoaded) {
+		g.__victoryFirestoreCategories = list.filter((c) => !c.isDefault);
+	}
 	if (typeof window === "undefined") return;
 	try {
 		window.localStorage.setItem(CATEGORIES_KEY, JSON.stringify(list));
@@ -53,8 +101,8 @@ export function saveStoreCategories(list: StoreCategory[]): void {
 
 export function addStoreCategory(id: string, label: string): StoreCategory[] {
 	const current = loadStoreCategories();
-	const cleanId = id.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_");
-	const cleanLabel = label.trim();
+	const cleanId = id.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 50);
+	const cleanLabel = label.trim().slice(0, 60);
 	if (!cleanId || !cleanLabel) return current;
 	const filtered = current.filter((c) => c.id !== cleanId);
 	const next = [...filtered, { id: cleanId, label: cleanLabel, isDefault: false }];

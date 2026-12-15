@@ -350,8 +350,11 @@ export function startRack(root: HTMLElement, options: RackOptions): RackEngine {
 		pdpGarment.style.marginLeft = `${-w / 2}px`;
 	}
 	function show(on: boolean) {
+		if (!on && document.activeElement instanceof HTMLElement && pdp.contains(document.activeElement)) {
+			document.activeElement.blur();
+		}
 		pdp.classList.toggle("open", on);
-		pdp.setAttribute("aria-hidden", on ? "false" : "true");
+		pdp.toggleAttribute("inert", !on);
 		stage.classList.toggle("viewing", on);
 		viewing = on;
 	}

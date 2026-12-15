@@ -1,7 +1,10 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SHOP } from "../../custom/shop.config";
 import { STORE_CONFIG } from "../../custom/store.config";
+import { listAllCatalogPieces } from "../dev-catalog";
+import { smartFilterAndSort } from "../smart-search";
+import { SHOE_MODELS } from "./FootwearStudio";
 
 // The storefront's announcement bar, header and footer. Nothing here links
 // to /admin: the owner reaches it by its address.
@@ -64,16 +67,24 @@ function useScrollFade() {
 			});
 		};
 
-		const timer = window.setTimeout(wireAll, 300);
+		let rafId = 0;
+		const scheduleWire = () => {
+			if (rafId) return;
+			rafId = window.requestAnimationFrame(() => {
+				rafId = 0;
+				wireAll();
+			});
+		};
+
+		const timer = window.setTimeout(wireAll, 180);
 
 		const mainEl = document.querySelector(".dc main") ?? document.body;
-		const mut = new MutationObserver(() => {
-			wireAll();
-		});
-		mut.observe(mainEl, { childList: true, subtree: true });
+		const mut = new MutationObserver(scheduleWire);
+		mut.observe(mainEl, { childList: true, subtree: false });
 
 		return () => {
 			window.clearTimeout(timer);
+			if (rafId) window.cancelAnimationFrame(rafId);
 			mut.disconnect();
 			observer.disconnect();
 		};
@@ -150,7 +161,16 @@ export function ShopHeader(props: {
 	onCartOpen: () => void;
 }) {
 	const [menu, setMenu] = useState(false);
+	const mobileWrapRef = useRef<HTMLDivElement>(null);
 	useScrollFade();
+
+	useEffect(() => {
+		if (!menu && mobileWrapRef.current && document.activeElement instanceof HTMLElement) {
+			if (mobileWrapRef.current.contains(document.activeElement)) {
+				document.activeElement.blur();
+			}
+		}
+	}, [menu]);
 
 	return (
 		<header className="m-head">
@@ -176,7 +196,11 @@ export function ShopHeader(props: {
 					</button>
 				</div>
 			</div>
-			<div className={menu ? "m-mobile-wrap is-open" : "m-mobile-wrap"} aria-hidden={!menu}>
+			<div
+				ref={mobileWrapRef}
+				className={menu ? "m-mobile-wrap is-open" : "m-mobile-wrap"}
+				inert={!menu ? true : undefined}
+			>
 				<div className="m-mobile-inner">
 					<nav className="m-mobile-nav" aria-label="Shop">
 						<NavLinks onPick={() => setMenu(false)} />
@@ -249,6 +273,40 @@ export function MobileBottomNav(props: { cartCount: number; onCartOpen: () => vo
 	const [sheet, setSheet] = useState<"none" | "categories" | "search">("none");
 	const [searchText, setSearchText] = useState("");
 
+	const quickResults = useMemo(() => {
+		const q = searchText.trim();
+		if (sheet !== "search" || q.length < 2) return [];
+		const pieceMatches = smartFilterAndSort(listAllCatalogPieces(), q, (p) => [
+			p.title,
+			p.era,
+			p.category,
+			p.description,
+		])
+			.slice(0, 3)
+			.map((p) => ({
+				key: `p-${p.slug}`,
+				label: p.title,
+				sub: `UGX ${p.price.toLocaleString("en-US")}`,
+				to: "/piece/$slug" as const,
+				params: { slug: p.slug },
+			}));
+		const shoeMatches = smartFilterAndSort(SHOE_MODELS, q, (s) => [
+			s.name,
+			s.category,
+			s.subtitle,
+			"footwear boots cleats sneakers shoes",
+		])
+			.slice(0, 2)
+			.map((s) => ({
+				key: `s-${s.id}`,
+				label: s.name,
+				sub: `UGX ${s.basePrice.toLocaleString("en-US")} · Footwear`,
+				to: "/footwear" as const,
+				search: { shoe: s.id },
+			}));
+		return [...pieceMatches, ...shoeMatches];
+	}, [sheet, searchText]);
+
 	const toggleSheet = (next: "categories" | "search") => {
 		setSheet((cur) => (cur === next ? "none" : next));
 	};
@@ -309,6 +367,17 @@ export function MobileBottomNav(props: { cartCount: number; onCartOpen: () => vo
 								<Link to="/gallery" onClick={() => setSheet("none")}>
 									Store Gallery
 								</Link>
+								<div style={{ display: "flex", gap: 14, paddingTop: 10, fontSize: 13, color: "var(--muted)" }}>
+									<Link to="/track" style={{ border: 0, padding: 0, fontWeight: 500 }} onClick={() => setSheet("none")}>
+										Track Order
+									</Link>
+									<Link to="/pages/about-us" style={{ border: 0, padding: 0, fontWeight: 500 }} onClick={() => setSheet("none")}>
+										About
+									</Link>
+									<Link to="/pages/contact" style={{ border: 0, padding: 0, fontWeight: 500 }} onClick={() => setSheet("none")}>
+										Contact
+									</Link>
+								</div>
 							</div>
 						) : (
 							<form
@@ -334,13 +403,58 @@ export function MobileBottomNav(props: { cartCount: number; onCartOpen: () => vo
 									<input
 										type="search"
 										autoFocus
-										placeholder="Jerseys, boots, balls, shin guards..."
+										placeholder="Try Man U, CR7, boots, balls..."
 										value={searchText}
 										onChange={(e) => setSearchText(e.target.value)}
 										aria-label="Search store"
 									/>
 									<button type="submit">Go</button>
 								</div>
+								{quickResults.length > 0 ? (
+									<div style={{ display: "grid", gap: 6, marginTop: 10 }}>
+										{quickResults.map((res) =>
+											"params" in res ? (
+												<Link
+													key={res.key}
+													to={res.to}
+													params={res.params}
+													onClick={() => setSheet("none")}
+													style={{
+														display: "flex",
+														justifyContent: "space-between",
+														alignItems: "center",
+														padding: "8px 10px",
+														borderRadius: 8,
+														background: "var(--soft)",
+														fontSize: 13,
+													}}
+												>
+													<strong>{res.label}</strong>
+													<span style={{ color: "var(--muted)", fontSize: 12 }}>{res.sub}</span>
+												</Link>
+											) : (
+												<Link
+													key={res.key}
+													to={res.to}
+													search={res.search}
+													onClick={() => setSheet("none")}
+													style={{
+														display: "flex",
+														justifyContent: "space-between",
+														alignItems: "center",
+														padding: "8px 10px",
+														borderRadius: 8,
+														background: "var(--soft)",
+														fontSize: 13,
+													}}
+												>
+													<strong>{res.label}</strong>
+													<span style={{ color: "var(--muted)", fontSize: 12 }}>{res.sub}</span>
+												</Link>
+											),
+										)}
+									</div>
+								) : null}
 							</form>
 						)}
 					</div>

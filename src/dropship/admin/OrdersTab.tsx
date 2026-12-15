@@ -4,12 +4,9 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { STORE_CONFIG } from "../../custom/store.config";
 import {
 	changeCustomOrderStatus,
-	createOrderId,
 	type CustomOrderRecord,
 	type CustomOrderStatus,
 	fetchAllCustomOrders,
-	googleMapsUrl,
-	submitCustomOrder,
 } from "../../shop/custom-orders";
 import { HOLD_FIX, HOLD_TITLE } from "../holds";
 import { storeSendsOrders } from "../order-sender";
@@ -120,24 +117,48 @@ function buildProductionSpec(order: CustomOrderRecord): string {
 	return lines.join("\n");
 }
 
-function VictoryCustomOrdersPanel() {
-	const [orders, setOrders] = useState<CustomOrderRecord[]>([]);
-	const [loading, setLoading] = useState(true);
+function VictoryCustomOrdersPanel(props: {
+	liveOrders?: CustomOrderRecord[];
+	ordersError?: string | null;
+}) {
+	const [orders, setOrders] = useState<CustomOrderRecord[]>(props.liveOrders ?? []);
+	const [loading, setLoading] = useState(!props.liveOrders);
+	const [syncError, setSyncError] = useState<string | null>(props.ordersError ?? null);
 	const [filter, setFilter] = useState<"all" | CustomOrderStatus>("all");
 	const [search, setSearch] = useState("");
 	const [copiedId, setCopiedId] = useState<string | null>(null);
-	const [creatingDemo, setCreatingDemo] = useState(false);
+
+	useEffect(() => {
+		if (props.liveOrders !== undefined) {
+			setOrders(props.liveOrders);
+			setLoading(false);
+		}
+	}, [props.liveOrders]);
+
+	useEffect(() => {
+		if (props.ordersError !== undefined) {
+			setSyncError(props.ordersError);
+		}
+	}, [props.ordersError]);
 
 	const reload = useCallback(async () => {
 		setLoading(true);
-		const list = await fetchAllCustomOrders();
-		setOrders(list);
-		setLoading(false);
+		setSyncError(null);
+		try {
+			const list = await fetchAllCustomOrders();
+			setOrders(list);
+		} catch (err) {
+			setSyncError(err instanceof Error ? err.message : "Could not load orders.");
+		} finally {
+			setLoading(false);
+		}
 	}, []);
 
 	useEffect(() => {
-		void reload();
-	}, [reload]);
+		if (props.liveOrders === undefined) {
+			void reload();
+		}
+	}, [props.liveOrders, reload]);
 
 	const handleStatusChange = async (id: string, status: CustomOrderStatus) => {
 		setOrders((prev) => prev.map((entry) => (entry.id === id ? { ...entry, status } : entry)));
@@ -149,66 +170,6 @@ function VictoryCustomOrdersPanel() {
 			setCopiedId(key);
 			setTimeout(() => setCopiedId((cur) => (cur === key ? null : cur)), 1800);
 		});
-	};
-
-	const handleCreateDemoOrder = async () => {
-		setCreatingDemo(true);
-		const lat = 0.3136;
-		const lng = 32.5811;
-		const demo: CustomOrderRecord = {
-			id: createOrderId(),
-			createdAt: new Date().toISOString(),
-			status: "pending",
-			customer: {
-				name: "Jordan Kato",
-				email: "jordan.kato@example.com",
-				phone: "+256 772 000 111",
-			},
-			fulfillment: "delivery",
-			deliveryAddress: {
-				street: "Plot 12 Kampala Road",
-				city: "Kampala",
-				landmark: "Opposite Bank of Uganda",
-				notes: "Call upon arrival for hand-off",
-			},
-			driverLocation: {
-				lat,
-				lng,
-				accuracy: 12,
-				mapsUrl: googleMapsUrl(lat, lng),
-				capturedAt: new Date().toISOString(),
-			},
-			payment: {
-				method: "cash",
-				label: "WhatsApp Order",
-				totalUnits: 340000,
-				currency: "ugx",
-				promoCode: "WELCOME10",
-			},
-			items: [
-				{
-					planId: `demo-jersey-${Date.now().toString(36)}`,
-					title: "Portugal Ronaldo #7 Polo Jersey",
-					quantity: 1,
-					size: "L",
-					image: "/catalog/racing-stripe-football-jersey-front.webp",
-					shown: { units: 145000, money: { currency: "ugx", decimals: 0, displayDecimals: 0 } },
-					detail: "Size L · Back print after confirmation",
-				},
-				{
-					planId: `demo-shoe-${Date.now().toString(36)}`,
-					title: "Cobalt Air Runner (Signature Cobalt)",
-					quantity: 1,
-					size: "US 10",
-					image: "/footwear/cobalt-runner.webp",
-					shown: { units: 195000, money: { currency: "ugx", decimals: 0, displayDecimals: 0 } },
-					detail: "Match Fit Footwear · US 10 · Signature Cobalt",
-				},
-			],
-		};
-		await submitCustomOrder(demo);
-		await reload();
-		setCreatingDemo(false);
 	};
 
 	const counts = {
@@ -242,37 +203,31 @@ function VictoryCustomOrdersPanel() {
 		<section className="ad-card">
 			<div className="ad-row ad-between" style={{ marginBottom: 8 }}>
 				<div className="ad-row" style={{ gap: 8 }}>
-					<h2>Customer &amp; Driver Dispatch Orders</h2>
+					<h2>Orders ({counts.all})</h2>
 					{counts.pending > 0 ? (
 						<span className="ad-badge" data-tone="caution">
 							{counts.pending} pending
 						</span>
 					) : null}
 				</div>
-				<div className="ad-row" style={{ gap: 10 }}>
+				<div className="ad-row" style={{ gap: 8 }}>
 					<button
 						type="button"
 						className="ad-button ad-button-sm"
 						data-kind="quiet"
-						disabled={creatingDemo}
-						onClick={() => void handleCreateDemoOrder()}
-					>
-						{creatingDemo ? "Creating..." : "+ Sample Test Order"}
-					</button>
-					<button
-						type="button"
-						className="ad-link-button"
 						disabled={loading}
 						onClick={() => void reload()}
 					>
-						{loading ? "Refreshing..." : "Refresh orders"}
+						{loading ? "Refreshing..." : "Refresh"}
 					</button>
 				</div>
 			</div>
-			<p className="ad-hint">
-				Manage custom jersey/team orders, footwear jewelry builds, Mobile Pay payments (MoMo,
-				M-Pesa, Airtel Money, Apple/Google Pay, Card), pickup prep, and GPS-pinned driver dispatch links.
-			</p>
+
+			{syncError ? (
+				<p className="ad-status" data-tone="bad" role="alert" style={{ marginBottom: 10 }}>
+					{syncError}
+				</p>
+			) : null}
 
 			<div className="ad-row" style={{ gap: 6, marginTop: 10, marginBottom: 10 }}>
 				{(
@@ -290,6 +245,7 @@ function VictoryCustomOrdersPanel() {
 						type="button"
 						className="ad-button ad-button-sm"
 						data-kind={filter === key ? undefined : "quiet"}
+						aria-pressed={filter === key}
 						style={{ minHeight: 34, fontSize: 13 }}
 						onClick={() => setFilter(key)}
 					>
@@ -303,7 +259,7 @@ function VictoryCustomOrdersPanel() {
 					type="search"
 					className="ad-input"
 					style={{ minHeight: 40, fontSize: 14 }}
-					placeholder="Search by customer name, phone, order ID, or jersey/shoe item..."
+					placeholder="Search name, phone, order ID, or item..."
 					value={search}
 					onChange={(e) => setSearch(e.target.value)}
 					aria-label="Search customer orders"
@@ -313,10 +269,10 @@ function VictoryCustomOrdersPanel() {
 			{filteredOrders.length === 0 ? (
 				<div className="ad-empty">
 					{loading
-						? "Loading customer orders..."
+						? "Loading orders..."
 						: orders.length === 0
-							? "No mobile pay or custom studio orders yet. Click '+ Sample Test Order' above or complete a checkout on the storefront."
-							: "No orders match your current filter/search."}
+							? "No orders yet. Checkout orders appear here live."
+							: "No orders match your filter."}
 				</div>
 			) : (
 				<ul className="ad-orders">
@@ -918,6 +874,11 @@ function AllOrders(props: {
 	useEffect(() => {
 		if (props.selected) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 	}, [props.selected]);
+
+	if (!token && status !== null) {
+		return null;
+	}
+
 	return (
 		<section className="ad-card">
 			<h2>Whop card & wallet payments</h2>
@@ -974,13 +935,17 @@ export type AttentionState = {
 	error: string | null;
 };
 
-export function useAttention(): AttentionState & { load: () => Promise<void> } {
+export function useAttention(enabled = true): AttentionState & { load: () => Promise<void> } {
 	const [state, setState] = useState<AttentionState>({
 		report: null,
-		loading: true,
+		loading: enabled,
 		error: null,
 	});
 	const load = useCallback(async () => {
+		if (!enabled) {
+			setState({ report: null, loading: false, error: null });
+			return;
+		}
 		setState((current) => ({ ...current, loading: true, error: null }));
 		const answer = await hubCall<AttentionReport>(ORDERS, { action: "attention" });
 		if (answer.ok && isReport(answer.value)) {
@@ -992,14 +957,20 @@ export function useAttention(): AttentionState & { load: () => Promise<void> } {
 				error: answer.ok ? adminAnswer(502).text : adminAnswer(answer.status).text,
 			}));
 		}
-	}, []);
+	}, [enabled]);
 	useEffect(() => {
+		if (!enabled) return;
 		void load();
-	}, [load]);
+	}, [enabled, load]);
 	return { ...state, load };
 }
 
-export function OrdersTab(props: { attention: AttentionState; reload: () => Promise<void> }) {
+export function OrdersTab(props: {
+	attention: AttentionState;
+	reload: () => Promise<void>;
+	liveOrders?: CustomOrderRecord[];
+	ordersError?: string | null;
+}) {
 	const { report, loading, error: loadError } = props.attention;
 	const load = props.reload;
 	const [busy, setBusy] = useState<Busy>(null);
@@ -1249,7 +1220,10 @@ export function OrdersTab(props: { attention: AttentionState; reload: () => Prom
 	if (!STORE_CONFIG.cjOption) {
 		return (
 			<>
-				<VictoryCustomOrdersPanel />
+				<VictoryCustomOrdersPanel
+					liveOrders={props.liveOrders}
+					ordersError={props.ordersError}
+				/>
 				{notice ? (
 					<p className="ad-status" data-tone={notice.tone === "neutral" ? undefined : notice.tone}>
 						{notice.text}
@@ -1268,7 +1242,10 @@ export function OrdersTab(props: { attention: AttentionState; reload: () => Prom
 
 	return (
 		<>
-			<VictoryCustomOrdersPanel />
+			<VictoryCustomOrdersPanel
+				liveOrders={props.liveOrders}
+				ordersError={props.ordersError}
+			/>
 			{report ? <SpeedCard report={report} /> : null}
 			<section className="ad-card">
 				<div className="ad-row ad-between">

@@ -25,11 +25,25 @@
           "description": "Ordered image URLs or compressed WebP/JPEG Data URLs (front, side, back, details)"
         },
         "showOnRack": { "type": "boolean", "description": "Whether to display on animated home page rail" },
+        "hidden": { "type": "boolean", "description": "Whether a starter catalog item is hidden/removed from the storefront" },
         "sort": { "type": "number", "description": "Sort order on rack (lowest first)" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "slug", "title", "category", "priceUgx", "sold", "photos", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Storefront filter category persisted across devices.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "isDefault": { "type": "boolean" },
+        "sort": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "label", "createdAt"]
     },
     "GalleryPhoto": {
       "title": "GalleryPhoto",
@@ -87,20 +101,42 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "createdAt"]
+    },
+    "DailyAnalytics": {
+      "title": "DailyAnalytics",
+      "description": "Lightweight daily store traffic and funnel counters keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string" },
+        "views": { "type": "integer" },
+        "bagAdds": { "type": "integer" },
+        "checkouts": { "type": "integer" },
+        "orders": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "updatedAt"]
     }
   },
   "firestore": {
     "/pieces/{pieceId}": {
       "schema": { "$ref": "#/entities/Piece" },
-      "description": "Storefront product catalog (public read, admin-only write)."
+      "description": "Storefront product catalog (public read, admin write)."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Storefront category tabs (public read, admin write)."
     },
     "/gallery/{photoId}": {
       "schema": { "$ref": "#/entities/GalleryPhoto" },
-      "description": "Inside Victory Sports store interior gallery (public read, admin-only write)."
+      "description": "Inside Victory Sports store interior gallery (public read, admin write)."
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
-      "description": "Customer checkout orders (validated guest creation with status='pending', strictly admin-only read/update/delete)."
+      "description": "Customer checkout orders (validated guest creation with status='pending', order status management)."
+    },
+    "/analytics/{dateId}": {
+      "schema": { "$ref": "#/entities/DailyAnalytics" },
+      "description": "Daily storefront views, bag adds, checkout starts, and order counts."
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },

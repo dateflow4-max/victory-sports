@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DEFAULT_GALLERY_PHOTOS, type GalleryPhoto } from "../../custom/store-profile";
+import { isVideoUrl } from "../../lib/firebase";
 import { fetchFirestoreGallery } from "../firestore-store";
 
 const GALLERY_STYLES = `
@@ -83,7 +84,7 @@ export function StoreGallery() {
 
 				<div className="gl-grid">
 					{photos.map((photo) => {
-						const isVideo = photo.src.endsWith(".mp4");
+						const isVideo = isVideoUrl(photo.src);
 						return (
 							<article key={photo.id} className="gl-card">
 								<button
@@ -93,9 +94,28 @@ export function StoreGallery() {
 									onClick={() => setZoomSrc({ src: photo.src, title: photo.title })}
 								>
 									{isVideo ? (
-										<video src={photo.src} autoPlay loop muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+										<>
+											<video src={photo.src} preload="metadata" muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+											<span
+												style={{
+													position: "absolute",
+													top: 12,
+													right: 12,
+													padding: "5px 10px",
+													borderRadius: 999,
+													background: "rgba(18, 18, 18, 0.78)",
+													color: "#fff",
+													fontSize: 11,
+													fontWeight: 700,
+													letterSpacing: "0.06em",
+													textTransform: "uppercase",
+												}}
+											>
+												▶ Play Video
+											</span>
+										</>
 									) : (
-										<img src={photo.src} alt={photo.title} referrerPolicy="no-referrer" />
+										<img src={photo.src} alt={photo.title} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
 									)}
 									<span className="gl-hover-label">{photo.title}</span>
 								</button>
@@ -110,7 +130,7 @@ export function StoreGallery() {
 					<button type="button" className="gl-zoom-close" onClick={() => setZoomSrc(null)}>
 						Close
 					</button>
-					{zoomSrc.src.endsWith(".mp4") ? (
+					{isVideoUrl(zoomSrc.src) ? (
 						<video src={zoomSrc.src} controls autoPlay playsInline style={{ maxWidth: "100%", maxHeight: "82vh", borderRadius: 6 }} onClick={(e) => e.stopPropagation()} />
 					) : (
 						<img src={zoomSrc.src} alt={zoomSrc.title} onClick={(e) => e.stopPropagation()} />

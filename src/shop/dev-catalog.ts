@@ -75,6 +75,7 @@ export type CustomPieceInput = {
 	showOnRack?: boolean;
 	price: number;
 	sold?: boolean;
+	hidden?: boolean;
 	description: string;
 	photoUrl: string;
 	photos?: string[];
@@ -100,13 +101,20 @@ const PIECE_OVERRIDES_STORAGE_KEY = "victory_piece_overrides";
 type GlobalWithCustomPieces = typeof globalThis & {
 	__victoryCustomPieces?: CustomPieceInput[];
 	__victoryFirestorePieces?: CustomPieceInput[];
+	__victoryFirestoreLoaded?: boolean;
 	__victoryPieceOverrides?: Record<string, PieceOverride>;
 };
 
+export function hasFirestoreCatalogLoaded(): boolean {
+	return Boolean((globalThis as GlobalWithCustomPieces).__victoryFirestoreLoaded);
+}
+
 export function setFirestoreCatalogCache(pieces: CustomPieceInput[]): void {
 	const g = globalThis as GlobalWithCustomPieces;
+	const hadItems = Array.isArray(g.__victoryFirestorePieces) && g.__victoryFirestorePieces.length > 0;
 	g.__victoryFirestorePieces = pieces;
-	if (typeof window !== "undefined") {
+	g.__victoryFirestoreLoaded = true;
+	if (typeof window !== "undefined" && (pieces.length > 0 || hadItems)) {
 		window.dispatchEvent(new Event("victory:admin-update"));
 	}
 }
@@ -200,6 +208,14 @@ export async function updatePieceOverride(slug: string, patch: PieceOverride): P
 						...(typeof patch.sold === "boolean" ? { sold: patch.sold } : {}),
 						...(typeof patch.price === "number" ? { price: patch.price } : {}),
 						...(typeof patch.showOnRack === "boolean" ? { showOnRack: patch.showOnRack } : {}),
+						...(typeof patch.hidden === "boolean" ? { hidden: patch.hidden } : {}),
+						...(patch.title ? { title: patch.title } : {}),
+						...(patch.category ? { category: patch.category } : {}),
+						...(patch.size ? { size: patch.size } : {}),
+						...(patch.era ? { era: patch.era } : {}),
+						...(patch.condition ? { condition: patch.condition } : {}),
+						...(patch.description ? { description: patch.description } : {}),
+						...(patch.photos && patch.photos.length > 0 ? { photos: patch.photos, photoUrl: patch.photos[0] } : {}),
 					}
 				: entry,
 		);
@@ -329,18 +345,29 @@ export async function addDevPiece(input: CustomPieceInput): Promise<void> {
 
 export function listAllCatalogPieces(): Array<Piece & { isCustom: boolean }> {
 	const overrides = readPieceOverrides();
-	const customPieces = readStoredCustomPieces().map((item) => ({
-		...customInputToPiece(item),
-		isCustom: true,
-	}));
+	const stored = readStoredCustomPieces();
+	const hiddenSlugs = new Set<string>();
+	for (const item of stored) {
+		if (item.hidden) hiddenSlugs.add(item.slug);
+	}
+	for (const [slug, ov] of Object.entries(overrides)) {
+		if (ov?.hidden) hiddenSlugs.add(slug);
+	}
+
+	const customPieces = stored
+		.filter((item) => !hiddenSlugs.has(item.slug))
+		.map((item) => ({
+			...customInputToPiece(item),
+			isCustom: true,
+		}));
 	const merged: Array<Piece & { isCustom: boolean }> = [...customPieces];
 	for (const base of BASE_PIECES) {
-		if (!merged.some((entry) => entry.slug === base.slug)) {
+		if (!hiddenSlugs.has(base.slug) && !merged.some((entry) => entry.slug === base.slug)) {
 			merged.push({ ...base, isCustom: false });
 		}
 	}
 	return merged
-		.filter((entry) => overrides[entry.slug]?.hidden !== true)
+		.filter((entry) => !hiddenSlugs.has(entry.slug))
 		.map((entry) => {
 			const ov = overrides[entry.slug];
 			const baseShowOnRack =

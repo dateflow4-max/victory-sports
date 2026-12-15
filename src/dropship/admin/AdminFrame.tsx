@@ -66,27 +66,32 @@ export function AdminFrame(props: {
 	return (
 		<AdminPage>
 			<header className="ad-top">
-				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", marginBottom: 12 }}>
-					<h1>Victory Sports Admin</h1>
-					<a href="/" className="ad-link-button" style={{ fontSize: 13 }}>
-						← Storefront
+				<div className="ad-row ad-between" style={{ width: "100%" }}>
+					<div className="ad-row" style={{ gap: 10 }}>
+						<h1>Victory Sports Admin</h1>
+						<span className="ad-badge" data-tone="good">Firebase Live</span>
+					</div>
+					<a href="/" className="ad-button ad-button-sm" data-kind="quiet">
+						← View Storefront
 					</a>
 				</div>
-				<nav aria-label="Admin">
-					<ul className="ad-nav">
-						{PAGES.map((page) => (
-							<li key={page.to}>
-								<Link
-									to={page.to}
-									activeOptions={{ exact: true }}
-									activeProps={{ "aria-current": "page" }}
-								>
-									{page.label}
-								</Link>
-							</li>
-						))}
-					</ul>
-				</nav>
+				{PAGES.length > 1 ? (
+					<nav aria-label="Admin">
+						<ul className="ad-nav">
+							{PAGES.map((page) => (
+								<li key={page.to}>
+									<Link
+										to={page.to}
+										activeOptions={{ exact: true }}
+										activeProps={{ "aria-current": "page" }}
+									>
+										{page.label}
+									</Link>
+								</li>
+							))}
+						</ul>
+					</nav>
+				) : null}
 			</header>
 			{props.preview ? (
 				<p className="ad-who">
@@ -95,7 +100,7 @@ export function AdminFrame(props: {
 				</p>
 			) : (
 				<p className="ad-who">
-					<span>Signed in{props.name ? ` as ${props.name}` : " as Store Admin"} · Live Database Active</span>
+					<span>Signed in{props.name ? ` as ${props.name}` : " as Store Admin"}</span>
 					<SignOut />
 				</p>
 			)}

@@ -11,6 +11,7 @@ import {
 	googleMapsUrl,
 	submitCustomOrder,
 } from "../../shop/custom-orders";
+import { trackStoreMetric } from "../../shop/firestore-store";
 import { devCatalogItems, UGX } from "../../shop/dev-catalog";
 import { SHOE_MODELS } from "../../shop/ui/FootwearStudio";
 import { storeName } from "../store";
@@ -264,6 +265,7 @@ export function PreviewCheckout() {
 		if (!useCartStore.persist.hasHydrated()) {
 			void useCartStore.persist.rehydrate();
 		}
+		void trackStoreMetric("checkouts");
 	}, []);
 
 	const storeLabel = storeName("Victory Sports");
@@ -339,8 +341,8 @@ export function PreviewCheckout() {
 			setFormError("Your bag is empty.");
 			return;
 		}
-		if (!name.trim() || !phone.trim()) {
-			setFormError("Please enter your full name and WhatsApp / phone number.");
+		if (!name.trim() || phone.trim().length < 5) {
+			setFormError("Please enter your full name and a valid WhatsApp / phone number.");
 			return;
 		}
 		if (fulfillment === "delivery" && !street.trim() && !driverLocation) {
@@ -395,16 +397,17 @@ export function PreviewCheckout() {
 		const waMessage = buildWhatsAppOrderMessage(order, moneyMeta, subtotalUnits, discountUnits, customNote);
 		const waUrl = buildWhatsAppUrl(waMessage);
 
+		// Persist to Firebase BEFORE opening WhatsApp so mobile tab switching never interrupts saving
+		const saved = await submitCustomOrder(order);
+		clearCart();
+		setSubmitting(false);
+		setConfirmedState({ order: saved, waMessage, waUrl });
+
 		try {
 			launchExternalHref(waUrl);
 		} catch {
 			// Fallback link remains prominent on confirmation screen
 		}
-
-		const saved = await submitCustomOrder(order);
-		clearCart();
-		setSubmitting(false);
-		setConfirmedState({ order: saved, waMessage, waUrl });
 	};
 
 	if (confirmedState) {

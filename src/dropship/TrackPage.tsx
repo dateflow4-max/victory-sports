@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StorePage } from "../custom/policies/PolicyView";
 import { supportEmail } from "../custom/store";
 import { STORE_CONFIG } from "../custom/store.config";
-import { type CustomOrderStatus, fetchAllCustomOrders } from "../shop/custom-orders";
+import { type CustomOrderStatus, lookupCustomOrderById } from "../shop/custom-orders";
 import type { TrackedOrder } from "./track.server";
 
 // /track: the buyer enters the email they paid with and the order number from
@@ -131,12 +131,12 @@ export function TrackPage() {
 		const wantOrder = order.trim().toUpperCase();
 		const wantEmail = email.trim().toLowerCase();
 		try {
-			const localOrders = await fetchAllCustomOrders();
-			const match = localOrders.find(
-				(entry) =>
-					entry.id.toUpperCase() === wantOrder &&
-					(!entry.customer.email || entry.customer.email.trim().toLowerCase() === wantEmail),
-			);
+			const candidate = await lookupCustomOrderById(wantOrder);
+			const match =
+				candidate &&
+				(!candidate.customer.email || candidate.customer.email.trim().toLowerCase() === wantEmail)
+					? candidate
+					: null;
 			if (match) {
 				const CUSTOM_STATUS_TEXT: Record<CustomOrderStatus, string> = {
 					pending: "Order received — awaiting dispatch confirmation.",

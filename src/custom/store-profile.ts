@@ -20,6 +20,7 @@ export type StoreLocationProfile = {
 	whatsappNumber: string;
 	whatsappDisplay: string;
 	mapsUrl: string;
+	googleReviewUrl: string;
 	pickupNote: string;
 	deliveryNote: string;
 };
@@ -37,6 +38,7 @@ export const VICTORY_PROFILE: StoreLocationProfile = {
 	whatsappNumber: "256744899208",
 	whatsappDisplay: "+256 744 899208",
 	mapsUrl: "https://maps.google.com/?q=Arua+Park+Plaza+Kampala",
+	googleReviewUrl: "https://www.google.com/maps/search/?api=1&query=Victory+Sports+Hub+UG+Arua+Park+Plaza+Kampala",
 	pickupNote: "Order online via WhatsApp checkout and choose Store Pickup — visit us at Arua Park Plaza A2-144, Kampala.",
 	deliveryNote:
 		"Select Delivery at checkout to attach your pinned GPS location link right into your WhatsApp order for our Kampala dispatch rider.",

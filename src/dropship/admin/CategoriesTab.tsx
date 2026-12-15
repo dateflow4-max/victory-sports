@@ -1,47 +1,102 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
 	addStoreCategory,
+	DEFAULT_CATEGORIES,
 	loadStoreCategories,
 	removeStoreCategory,
+	setFirestoreCategoriesCache,
 	type StoreCategory,
 } from "../../shop/categories";
+import {
+	deleteFirestoreCategory,
+	fetchFirestoreCategories,
+	upsertFirestoreCategory,
+} from "../../shop/firestore-store";
 
 export function CategoriesTab() {
-	const [categories, setCategories] = useState<StoreCategory[]>(() => loadStoreCategories());
+	const [categories, setCategories] = useState<StoreCategory[]>(DEFAULT_CATEGORIES);
 	const [newId, setNewId] = useState("");
 	const [newLabel, setNewLabel] = useState("");
+	const [busy, setBusy] = useState(false);
 	const [msg, setMsg] = useState<string | null>(null);
+	const [err, setErr] = useState<string | null>(null);
 
-	const handleAdd = (e: React.FormEvent) => {
+	useEffect(() => {
+		let live = true;
+		setCategories(loadStoreCategories());
+		void fetchFirestoreCategories()
+			.then((cats) => {
+				if (!live || cats.length === 0) return;
+				setFirestoreCategoriesCache(cats);
+				setCategories(loadStoreCategories());
+			})
+			.catch(() => {
+				// fallback to current cache
+			});
+		const onSync = () => setCategories(loadStoreCategories());
+		window.addEventListener("victory:categories-update", onSync);
+		return () => {
+			live = false;
+			window.removeEventListener("victory:categories-update", onSync);
+		};
+	}, []);
+
+	const handleAdd = async (e: React.FormEvent) => {
 		e.preventDefault();
-		if (!newLabel.trim()) return;
-		const id = newId.trim() || newLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
-		const updated = addStoreCategory(id, newLabel.trim());
-		setCategories(updated);
-		setNewId("");
-		setNewLabel("");
-		setMsg(`Category "${newLabel.trim()}" added to storefront filters!`);
-		setTimeout(() => setMsg(null), 3000);
+		const label = newLabel.trim();
+		if (!label) return;
+		const id = (newId.trim() || label).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+		if (!id) return;
+
+		setBusy(true);
+		setErr(null);
+		setMsg(null);
+		try {
+			await upsertFirestoreCategory({ id, label, isDefault: false }, categories.length + 10);
+			const updated = addStoreCategory(id, label);
+			setCategories(updated);
+			setNewId("");
+			setNewLabel("");
+			setMsg(`Category "${label}" saved to Firebase and added to storefront filters.`);
+			setTimeout(() => setMsg(null), 3500);
+		} catch (error) {
+			setErr(error instanceof Error ? error.message : "Could not save category to Firebase.");
+		} finally {
+			setBusy(false);
+		}
 	};
 
-	const handleRemove = (id: string, label: string) => {
+	const handleRemove = async (id: string, label: string) => {
 		const ok = window.confirm(`Remove category "${label}"?`);
 		if (!ok) return;
-		const updated = removeStoreCategory(id);
-		setCategories(updated);
-		setMsg(`Category "${label}" removed.`);
-		setTimeout(() => setMsg(null), 3000);
+		setBusy(true);
+		setErr(null);
+		setMsg(null);
+		try {
+			await deleteFirestoreCategory(id);
+			const updated = removeStoreCategory(id);
+			setCategories(updated);
+			setMsg(`Category "${label}" removed from Firebase.`);
+			setTimeout(() => setMsg(null), 3500);
+		} catch (error) {
+			setErr(error instanceof Error ? error.message : "Could not remove category from Firebase.");
+		} finally {
+			setBusy(false);
+		}
 	};
 
 	return (
 		<div className="ad-card">
 			<div className="ad-row ad-between" style={{ marginBottom: 8 }}>
-				<h2>Storefront Categories ({categories.length})</h2>
+				<h2>Categories ({categories.length})</h2>
 			</div>
-			<p className="ad-hint">
-				Manage the category tabs that appear on the All Products page (/collections/all) and in the
-				Add Piece dropdown.
-			</p>
+			<p className="ad-hint">Manage store filter tabs.</p>
+
+			{err ? (
+				<div className="ad-status" data-tone="bad" role="alert" style={{ marginBottom: 12 }}>
+					{err}
+				</div>
+			) : null}
 
 			{msg ? (
 				<div className="ad-status" data-tone="good" style={{ marginBottom: 12 }}>
@@ -49,7 +104,7 @@ export function CategoriesTab() {
 				</div>
 			) : null}
 
-			<form onSubmit={handleAdd} style={{ display: "grid", gap: 12, margin: "16px 0 24px" }}>
+			<form onSubmit={(e) => void handleAdd(e)} style={{ display: "grid", gap: 12, margin: "16px 0 24px" }}>
 				<h3>Add New Category</h3>
 				<div className="ad-row" style={{ gap: 12 }}>
 					<div className="ad-field" style={{ flex: 2, margin: 0 }}>
@@ -63,7 +118,7 @@ export function CategoriesTab() {
 							onChange={(e) => {
 								setNewLabel(e.target.value);
 								if (!newId) {
-									setNewId(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "_"));
+									setNewId(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""));
 								}
 							}}
 						/>
@@ -78,8 +133,13 @@ export function CategoriesTab() {
 							onChange={(e) => setNewId(e.target.value)}
 						/>
 					</div>
-					<button type="submit" className="ad-button" style={{ alignSelf: "flex-end", minHeight: 40 }}>
-						+ Add Category
+					<button
+						type="submit"
+						className="ad-button"
+						disabled={busy}
+						style={{ alignSelf: "flex-end", minHeight: 40 }}
+					>
+						{busy ? "Saving..." : "+ Add Category"}
 					</button>
 				</div>
 			</form>
@@ -102,8 +162,10 @@ export function CategoriesTab() {
 							{!cat.isDefault ? (
 								<button
 									type="button"
-									className="ad-link-button"
-									onClick={() => handleRemove(cat.id, cat.label)}
+									className="ad-button ad-button-sm"
+									data-kind="danger"
+									disabled={busy}
+									onClick={() => void handleRemove(cat.id, cat.label)}
 								>
 									Delete
 								</button>

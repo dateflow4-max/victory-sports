@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { money } from "../../lib/checkout/order";
-import { loadStoreCategories, type StoreCategory } from "../../shop/categories";
+import { uploadMediaToFirebase } from "../../lib/firebase";
+import { DEFAULT_CATEGORIES, loadStoreCategories, type StoreCategory } from "../../shop/categories";
 import {
 	addDevPiece,
 	type CustomPieceInput,
@@ -15,6 +16,7 @@ import {
 	addFirestoreGalleryPhoto,
 	deleteFirestorePiece,
 	fetchFirestorePieces,
+	hideFirestorePiece,
 	toggleFirestorePieceRack,
 	toggleFirestorePieceSold,
 	upsertFirestorePiece,
@@ -85,9 +87,9 @@ export function AddPieceTab() {
 	const [successSlug, setSuccessSlug] = useState<string | null>(null);
 	const [copiedPrompt, setCopiedPrompt] = useState(false);
 
-	// Dynamic categories
+	// Dynamic categories (SSR-safe init, hydrated in useEffect)
 	const [categories, setCategories] = useState<StoreCategory[]>(() =>
-		loadStoreCategories().filter((c) => c.id !== "all"),
+		DEFAULT_CATEGORIES.filter((c) => c.id !== "all"),
 	);
 
 	// Edit Piece State
@@ -110,7 +112,7 @@ export function AddPieceTab() {
 	const [editError, setEditError] = useState<string | null>(null);
 
 	// Inventory management state
-	const [catalogItems, setCatalogItems] = useState(() => listAllCatalogPieces());
+	const [catalogItems, setCatalogItems] = useState<ReturnType<typeof listAllCatalogPieces>>([]);
 	const [fsSlugs, setFsSlugs] = useState<Set<string>>(new Set());
 	const [syncingStarter, setSyncingStarter] = useState(false);
 	const [inventoryMsg, setInventoryMsg] = useState<string | null>(null);
@@ -122,10 +124,12 @@ export function AddPieceTab() {
 	const [gallerySaved, setGallerySaved] = useState(false);
 	const [galleryError, setGalleryError] = useState<string | null>(null);
 
+	const [uploadingLabel, setUploadingLabel] = useState<string | null>(null);
+
 	const refreshInventoryAndGallery = useCallback(async () => {
 		try {
 			const fsPieces = await fetchFirestorePieces();
-			setFsSlugs(new Set(fsPieces.map((p) => p.slug)));
+			setFsSlugs(new Set(fsPieces.filter((p) => !p.hidden).map((p) => p.slug)));
 			if (fsPieces.length > 0) {
 				setFirestoreCatalogCache(fsPieces);
 			}
@@ -136,6 +140,7 @@ export function AddPieceTab() {
 	}, []);
 
 	useEffect(() => {
+		setCategories(loadStoreCategories().filter((c) => c.id !== "all"));
 		void refreshInventoryAndGallery();
 		const onUpdate = () => setCatalogItems(listAllCatalogPieces());
 		window.addEventListener("victory:admin-update", onUpdate);
@@ -145,20 +150,49 @@ export function AddPieceTab() {
 	const handleSingleUpload = async (
 		file: File | undefined,
 		setter: (value: string) => void,
+		folder: "pieces" | "gallery" = "pieces",
 	) => {
 		if (!file) return;
-		const dataUrl = await compressImageFile(file);
-		setter(dataUrl);
+		setPieceError(null);
+		setGalleryError(null);
+		setUploadingLabel(`Optimizing ${file.name}...`);
+		try {
+			const dataUrl = await compressImageFile(file);
+			try {
+				const publicUrl = await uploadMediaToFirebase(file, folder);
+				setter(publicUrl);
+				return;
+			} catch {
+				setter(dataUrl);
+			}
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : "Upload failed";
+			if (folder === "gallery") setGalleryError(msg);
+			else setPieceError(msg);
+		} finally {
+			setUploadingLabel(null);
+		}
 	};
 
 	const handleMultiUpload = async (files: FileList | null) => {
 		if (!files || files.length === 0) return;
-		const urls: string[] = [];
-		for (const file of Array.from(files).slice(0, 6)) {
-			const dataUrl = await compressImageFile(file);
-			urls.push(dataUrl);
+		setPieceError(null);
+		setUploadingLabel("Uploading extra gallery photos...");
+		try {
+			const urls: string[] = [];
+			for (const file of Array.from(files).slice(0, 6)) {
+				try {
+					urls.push(await uploadMediaToFirebase(file, "pieces"));
+				} catch {
+					urls.push(await compressImageFile(file));
+				}
+			}
+			setExtraPhotos((prev) => [...prev, ...urls].slice(0, 5));
+		} catch (err) {
+			setPieceError(err instanceof Error ? err.message : "Upload failed");
+		} finally {
+			setUploadingLabel(null);
 		}
-		setExtraPhotos((prev) => [...prev, ...urls].slice(0, 5));
 	};
 
 	const handleSubmit = async (e: React.FormEvent) => {
@@ -304,6 +338,7 @@ export function AddPieceTab() {
 			title: editTitle.trim(),
 			category: editCategory,
 			showOnRack: allowRack,
+			hidden: false,
 			era: editEra.trim(),
 			condition: editCondition.trim(),
 			size: editSize.trim(),
@@ -321,6 +356,7 @@ export function AddPieceTab() {
 		try {
 			await upsertFirestorePiece(updatedPiece, 1);
 			await updatePieceOverride(editingPiece.slug, {
+				hidden: false,
 				title: updatedPiece.title,
 				category: updatedPiece.category,
 				price: updatedPiece.price,
@@ -342,17 +378,20 @@ export function AddPieceTab() {
 	};
 
 	const handleDelete = async (slug: string, pieceTitle: string) => {
-		const ok = window.confirm(`Permanently remove "${pieceTitle}" from the store catalog?`);
+		const ok = window.confirm(`Remove "${pieceTitle}" from the store catalog?`);
 		if (!ok) return;
 		setInventoryMsg(null);
 		try {
-			if (fsSlugs.has(slug)) {
+			const starter = starterPiecesAsInputs().find((s) => s.slug === slug);
+			if (starter) {
+				await hideFirestorePiece(slug, starter);
+			} else if (fsSlugs.has(slug)) {
 				await deleteFirestorePiece(slug);
 			}
 			await removeCustomPiece(slug);
 			await updatePieceOverride(slug, { hidden: true });
 			await refreshInventoryAndGallery();
-			setInventoryMsg(`"${pieceTitle}" has been removed from catalog.`);
+			setInventoryMsg(`"${pieceTitle}" has been removed from the live catalog.`);
 		} catch (err) {
 			setInventoryMsg(err instanceof Error ? err.message : "Could not remove piece.");
 		}
@@ -371,7 +410,7 @@ export function AddPieceTab() {
 				}
 			}
 			await refreshInventoryAndGallery();
-			setInventoryMsg("Starter catalog synced to Firebase Firestore.");
+			setInventoryMsg("Starter catalog synced to Firebase.");
 		} catch (err) {
 			setInventoryMsg(err instanceof Error ? err.message : "Could not sync starter catalog.");
 		} finally {
@@ -404,7 +443,7 @@ export function AddPieceTab() {
 			setGalleryImage("");
 			window.dispatchEvent(new Event("victory:admin-update"));
 		} catch (err) {
-			setGalleryError(err instanceof Error ? err.message : "Could not upload gallery photo to Firebase.");
+			setGalleryError(err instanceof Error ? err.message : "Could not save gallery media to Firebase.");
 		}
 	};
 
@@ -418,11 +457,14 @@ export function AddPieceTab() {
 	return (
 		<>
 			<div className="ad-card">
-				<h2>Add a new piece to Firebase Catalog</h2>
-				<p>
-					Upload or paste URLs for Front (shown on All Products & Rack hover), Side (rack rail
-					profile), Back, and extra close-up photos. Published pieces sync live for all visitors.
-				</p>
+				<h2>Add New Piece</h2>
+				<p>Upload Front (required) and optional Side or Back photos.</p>
+
+				{uploadingLabel ? (
+					<div className="ad-status" role="status" style={{ marginBottom: 16 }}>
+						{uploadingLabel}
+					</div>
+				) : null}
 
 				{pieceError ? (
 					<div className="ad-status" data-tone="bad" role="alert" style={{ marginBottom: 16 }}>
@@ -479,32 +521,36 @@ export function AddPieceTab() {
 					</div>
 
 					<div className="ad-field" style={{ margin: 0 }}>
-						<label htmlFor="piece-placement">Where should this piece appear?</label>
+						<label htmlFor="piece-placement">Show on</label>
 						<div className="ad-row" style={{ gap: 8, flexWrap: "wrap" }}>
 							<button
 								type="button"
 								className="ad-button ad-button-sm"
 								data-kind={showOnRack && category !== "gear" && category !== "footwear" ? undefined : "quiet"}
+								aria-pressed={showOnRack && category !== "gear" && category !== "footwear"}
 								disabled={category === "gear" || category === "footwear"}
 								onClick={() => setShowOnRack(true)}
 							>
-								Home Page Rack (Animated) + All Products
+								{showOnRack && category !== "gear" && category !== "footwear" ? "✓ " : ""}
+								Home Rack + All
 							</button>
 							<button
 								type="button"
 								className="ad-button ad-button-sm"
 								data-kind={!showOnRack || category === "gear" || category === "footwear" ? undefined : "quiet"}
+								aria-pressed={!showOnRack || category === "gear" || category === "footwear"}
 								onClick={() => setShowOnRack(false)}
 							>
+								{!showOnRack || category === "gear" || category === "footwear" ? "✓ " : ""}
 								All Products Only
 							</button>
 						</div>
 						<p className="ad-hint" style={{ marginTop: 6 }}>
 							{category === "gear" || category === "footwear"
-								? "Gear & Footwear list directly in All Products (and on their dedicated shop tabs)."
+								? "Lists in All Products & category tab."
 								: showOnRack
-									? "Home Rack pieces hang on the spinning rail (up to 12 items) AND show in All Products. Upload 2 transparent PNG cutouts (Front + Side profile) for the best turn animation — or upload 1 Front cutout and it auto-folds on the rail."
-									: "This piece skips the Home Page rail and appears directly in All Products & category filters. Only 1 Front photo is required."}
+									? "Appears on Home Rack (up to 12 items) + All Products."
+									: "Lists directly in All Products."}
 						</p>
 					</div>
 
@@ -606,23 +652,17 @@ export function AddPieceTab() {
 					) : null}
 
 					<div className="ad-section" style={{ marginTop: 4 }}>
-						<h3>
-							{showOnRack && category !== "gear" && category !== "footwear"
-								? "Product Photos (2 Transparent Cutouts Recommended for Rack Animation)"
-								: "Product Photos (1 Front Photo Required + Optional Extra Views)"}
-						</h3>
+						<h3>Photos</h3>
 						<div style={{ display: "grid", gap: 12 }}>
 							<div className="ad-field" style={{ margin: 0 }}>
-								<label htmlFor="piece-front">
-									1. Front Photo (Required — Card, PDP &amp; Rack Turned Forward)
-								</label>
+								<label htmlFor="piece-front">1. Front Photo *</label>
 								<div className="ad-row" style={{ gap: 8 }}>
 									<input
 										id="piece-front"
 										className="ad-input"
 										style={{ flex: 1 }}
 										type="text"
-										placeholder="Upload PNG/WebP or paste image URL..."
+										placeholder="Upload or paste image URL..."
 										value={frontPhoto}
 										onChange={(e) => setFrontPhoto(e.target.value)}
 									/>
@@ -636,20 +676,14 @@ export function AddPieceTab() {
 							</div>
 
 							<div className="ad-field" style={{ margin: 0 }}>
-								<label htmlFor="piece-side">
-									2. Side Profile Photo (Recommended for Home Rack spin — transparent PNG on same hanger)
-								</label>
+								<label htmlFor="piece-side">2. Side Photo (Optional)</label>
 								<div className="ad-row" style={{ gap: 8 }}>
 									<input
 										id="piece-side"
 										className="ad-input"
 										style={{ flex: 1 }}
 										type="text"
-										placeholder={
-											showOnRack
-												? "Upload 90° side profile (or leave blank to auto-fold Front)"
-												: "Optional side view (not needed for All Products Only)"
-										}
+										placeholder="Optional side view"
 										value={sidePhoto}
 										onChange={(e) => setSidePhoto(e.target.value)}
 									/>
@@ -663,14 +697,14 @@ export function AddPieceTab() {
 							</div>
 
 							<div className="ad-field" style={{ margin: 0 }}>
-								<label htmlFor="piece-back">3. Back View Photo (Extended product page)</label>
+								<label htmlFor="piece-back">3. Back Photo (Optional)</label>
 								<div className="ad-row" style={{ gap: 8 }}>
 									<input
 										id="piece-back"
 										className="ad-input"
 										style={{ flex: 1 }}
 										type="text"
-										placeholder="Optional back print / jersey number view"
+										placeholder="Optional back view"
 										value={backPhoto}
 										onChange={(e) => setBackPhoto(e.target.value)}
 									/>
@@ -684,7 +718,7 @@ export function AddPieceTab() {
 							</div>
 
 							<div className="ad-field" style={{ margin: 0 }}>
-								<label htmlFor="piece-extra-url">4. Additional Gallery Photos (Crests, tags, stitching)</label>
+								<label htmlFor="piece-extra-url">4. Extra Photos (Optional)</label>
 								<div className="ad-row" style={{ gap: 8 }}>
 									<input
 										id="piece-extra-url"
@@ -747,19 +781,15 @@ export function AddPieceTab() {
 						/>
 					</div>
 
-					<button type="submit" className="ad-button" disabled={savingPiece}>
-						{savingPiece
-							? "Publishing to Firebase..."
-							: showOnRack && category !== "gear" && category !== "footwear"
-								? "Publish to Home Rack & All Products"
-								: "Publish to All Products"}
+					<button type="submit" className="ad-button" disabled={savingPiece || Boolean(uploadingLabel)}>
+						{savingPiece ? "Publishing..." : "Publish Piece"}
 					</button>
 				</form>
 			</div>
 
 			<div className="ad-card">
 				<div className="ad-row ad-between" style={{ marginBottom: 8 }}>
-					<h2>Live Store Inventory ({catalogItems.length})</h2>
+					<h2>Stock ({catalogItems.length})</h2>
 					<button
 						type="button"
 						className="ad-button ad-button-sm"
@@ -767,11 +797,11 @@ export function AddPieceTab() {
 						disabled={syncingStarter}
 						onClick={() => void handleSyncStarter()}
 					>
-						{syncingStarter ? "Syncing..." : "Sync Starter Pieces to Firebase"}
+						{syncingStarter ? "Syncing..." : "Sync Starter Stock"}
 					</button>
 				</div>
 				<p className="ad-hint">
-					Edit pieces, toggle between Available and Sold, or move apparel between Home Rack and All Products Only.
+					Toggle Sold, Rack placement, Edit, or Remove.
 				</p>
 				{inventoryMsg ? (
 					<div className="ad-status" data-tone="good" style={{ marginBottom: 12 }}>
@@ -926,19 +956,59 @@ export function AddPieceTab() {
 									type="button"
 									className="ad-button ad-button-sm"
 									data-kind={editShowOnRack ? undefined : "quiet"}
+									aria-pressed={editShowOnRack}
 									disabled={editCategory === "gear" || editCategory === "footwear"}
 									onClick={() => setEditShowOnRack(true)}
 								>
-									On Home Rack
+									{editShowOnRack ? "✓ " : ""}On Home Rack
 								</button>
 								<button
 									type="button"
 									className="ad-button ad-button-sm"
 									data-kind={!editShowOnRack ? undefined : "quiet"}
+									aria-pressed={!editShowOnRack}
 									onClick={() => setEditShowOnRack(false)}
 								>
-									All Products Only
+									{!editShowOnRack ? "✓ " : ""}All Products Only
 								</button>
+							</div>
+
+							<div className="ad-field" style={{ margin: 0 }}>
+								<label htmlFor="edit-piece-front">Front Photo (URL or Upload)</label>
+								<div className="ad-row" style={{ gap: 8 }}>
+									<input
+										id="edit-piece-front"
+										className="ad-input"
+										style={{ flex: 1 }}
+										value={editFrontPhoto}
+										onChange={(e) => setEditFrontPhoto(e.target.value)}
+									/>
+									<input
+										type="file"
+										accept="image/*"
+										aria-label="Upload replacement front photo"
+										onChange={(e) => void handleSingleUpload(e.target.files?.[0], setEditFrontPhoto)}
+									/>
+								</div>
+							</div>
+
+							<div className="ad-field" style={{ margin: 0 }}>
+								<label htmlFor="edit-piece-side">Side Profile Photo (URL or Upload)</label>
+								<div className="ad-row" style={{ gap: 8 }}>
+									<input
+										id="edit-piece-side"
+										className="ad-input"
+										style={{ flex: 1 }}
+										value={editSidePhoto}
+										onChange={(e) => setEditSidePhoto(e.target.value)}
+									/>
+									<input
+										type="file"
+										accept="image/*"
+										aria-label="Upload replacement side photo"
+										onChange={(e) => void handleSingleUpload(e.target.files?.[0], setEditSidePhoto)}
+									/>
+								</div>
 							</div>
 
 							<div className="ad-field" style={{ margin: 0 }}>
@@ -953,7 +1023,7 @@ export function AddPieceTab() {
 							</div>
 
 							<div className="ad-row" style={{ gap: 10, marginTop: 6 }}>
-								<button type="submit" className="ad-button" disabled={savingEdit}>
+								<button type="submit" className="ad-button" disabled={savingEdit || Boolean(uploadingLabel)}>
 									{savingEdit ? "Saving Changes..." : "Save Changes to Firebase"}
 								</button>
 								<button
@@ -1021,8 +1091,8 @@ export function AddPieceTab() {
 									</button>
 									<button
 										type="button"
-										className="ad-link-button"
-										style={{ color: "#d93838" }}
+										className="ad-button ad-button-sm"
+										data-kind="danger"
 										onClick={() => void handleDelete(item.slug, item.title)}
 									>
 										Remove
@@ -1035,8 +1105,8 @@ export function AddPieceTab() {
 			</div>
 
 			<div className="ad-card">
-				<h2>Add Store Interior Gallery Photo</h2>
-				<p>Upload new photos of how Victory Sports looks inside to appear on /gallery.</p>
+				<h2>Add Gallery Photo</h2>
+				<p>Add showroom photos to /gallery.</p>
 				{galleryError ? (
 					<div className="ad-status" data-tone="bad" role="alert" style={{ marginBottom: 12 }}>
 						{galleryError}
@@ -1050,12 +1120,12 @@ export function AddPieceTab() {
 				<form onSubmit={(e) => void handleAddGalleryPhoto(e)} style={{ display: "grid", gap: 12 }}>
 					<div className="ad-row" style={{ gap: 12 }}>
 						<div className="ad-field" style={{ flex: 1, margin: 0 }}>
-							<label htmlFor="gal-title">Area Title</label>
+							<label htmlFor="gal-title">Photo Title</label>
 							<input
 								id="gal-title"
 								className="ad-input"
 								required
-								placeholder="e.g. Match Kit Wall"
+								placeholder="e.g. Match Kit Wall or Friday Drop"
 								value={galleryTitle}
 								onChange={(e) => setGalleryTitle(e.target.value)}
 							/>
@@ -1076,18 +1146,24 @@ export function AddPieceTab() {
 							className="ad-input"
 							style={{ flex: 1 }}
 							type="text"
-							placeholder="Paste gallery image URL or upload file..."
+							placeholder="Paste image URL or upload photo..."
 							value={galleryImage}
 							onChange={(e) => setGalleryImage(e.target.value)}
 						/>
 						<input
 							type="file"
 							accept="image/*"
-							aria-label="Upload gallery image"
-							onChange={(e) => void handleSingleUpload(e.target.files?.[0], setGalleryImage)}
+							aria-label="Upload gallery photo"
+							onChange={(e) =>
+								void handleSingleUpload(
+									e.target.files?.[0],
+									setGalleryImage,
+									"gallery",
+								)
+							}
 						/>
-						<button type="submit" className="ad-button">
-							Add to Gallery
+						<button type="submit" className="ad-button" disabled={Boolean(uploadingLabel)}>
+							Add Photo to Gallery
 						</button>
 					</div>
 				</form>

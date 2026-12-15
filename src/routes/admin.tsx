@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { AdminFrame, NotOwnerCard } from "../dropship/admin/AdminFrame";
 import { tabTitle } from "../custom/store";
 import { loadAdminGate } from "../dropship/admin/admin.functions";
@@ -26,18 +27,18 @@ export const Route = createFileRoute("/admin")({
 function AdminLayout() {
 	const gate = Route.useLoaderData();
 	const path = useRouterState({ select: (state) => state.location.pathname });
+	const [isPassUnlocked, setIsPassUnlocked] = useState(false);
 
-	// Check if admin passcode was already entered in local storage
-	const isPassUnlocked =
-		typeof window !== "undefined" &&
-		window.localStorage.getItem("victory_admin_passcode") === "ryan";
+	useEffect(() => {
+		setIsPassUnlocked(window.localStorage.getItem("victory_admin_passcode") === "ryan");
+	}, []);
 
 	if (gate.state === "not_owner" && !isPassUnlocked) {
 		return <NotOwnerCard returnTo={path} />;
 	}
 
 	return (
-		<AdminFrame preview={false} name={isPassUnlocked ? "Store Owner (Passcode: ryan)" : gate.name}>
+		<AdminFrame preview={false} name={isPassUnlocked ? "Store Owner" : gate.name}>
 			<Outlet />
 		</AdminFrame>
 	);

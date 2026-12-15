@@ -3,7 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { SHOP } from "../../custom/shop.config";
 import { useCartStore } from "../../lib/cart";
-import { devCatalogItems } from "../dev-catalog";
+import {
+	devCatalogItems,
+	hasFirestoreCatalogLoaded,
+	readPieceOverrides,
+	readStoredCustomPieces,
+} from "../dev-catalog";
 import { onTheRack, type Piece } from "../rack";
 import type { RackData } from "../rack.functions";
 import { BackLink } from "./Back";
@@ -534,7 +539,14 @@ export function RackView(props: {
 	useEffect(() => {
 		const refreshFromStore = () => {
 			const next = onTheRack(devCatalogItems());
-			if (next.length > 0) setPieces(next);
+			if (
+				hasFirestoreCatalogLoaded() ||
+				readStoredCustomPieces().length > 0 ||
+				Object.keys(readPieceOverrides()).length > 0 ||
+				next.length > 0
+			) {
+				setPieces(next);
+			}
 		};
 		refreshFromStore();
 		window.addEventListener("victory:admin-update", refreshFromStore);
@@ -568,7 +580,9 @@ export function RackView(props: {
 	}
 
 	// The engine starts once per set of pieces and owns every moving part.
-	const pieceKey = pieces.map((piece) => `${piece.id}:${piece.available ? 1 : 0}`).join(",");
+	const pieceKey = pieces
+		.map((piece) => `${piece.id}:${piece.available ? 1 : 0}:${piece.title}:${piece.price?.units ?? 0}`)
+		.join(",");
 	useEffect(() => {
 		const root = rootRef.current;
 		if (!root || pieces.length === 0) return;
@@ -670,7 +684,7 @@ export function RackView(props: {
 						) : null}
 					</div>
 
-					<section className="r-pdp" data-r="pdp" aria-label="Piece" aria-hidden="true">
+					<section className="r-pdp" data-r="pdp" aria-label="Piece" inert={!viewOpen ? true : undefined}>
 						<BackLink className="m-back r-close" data-r="close" tabIndex={viewOpen ? undefined : -1} />
 						<button className="r-nav r-prev" type="button" aria-label="Previous piece" onClick={() => void engineRef.current?.swap(-1)}>
 							<svg viewBox="0 0 16 16" aria-hidden="true">

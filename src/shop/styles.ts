@@ -434,6 +434,10 @@ export const SHOP_STYLES = `${FONT_FACES}
 	display: none;
 }
 @media (max-width: 768px) {
+	.dc .m-foot,
+	.m-foot {
+		display: none !important;
+	}
 	.dc .m-bottom-nav,
 	.m-bottom-nav {
 		display: flex;

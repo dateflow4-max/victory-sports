@@ -1,10 +1,17 @@
 import type { CartLine } from "../lib/cart-migrate";
-import { ADMIN_EMAIL, auth } from "../lib/firebase";
 import {
 	createFirestoreOrder,
+	fetchFirestoreOrderById,
 	fetchFirestoreOrders,
+	subscribeFirestoreOrders,
+	trackStoreMetric,
 	updateFirestoreOrderStatus,
 } from "./firestore-store";
+
+function isAdminAuthorized(): boolean {
+	if (typeof window === "undefined") return false;
+	return window.localStorage.getItem("victory_admin_passcode") === "ryan";
+}
 
 export type FulfillmentMethod = "pickup" | "delivery";
 
@@ -115,8 +122,9 @@ export async function submitCustomOrder(order: CustomOrderRecord): Promise<Custo
 	if (typeof window !== "undefined") {
 		try {
 			await createFirestoreOrder(order);
-		} catch {
-			// Firestore failure does not block WhatsApp order handoff
+			void trackStoreMetric("orders");
+		} catch (err) {
+			console.error("Failed to save order to Firebase:", err);
 		}
 	}
 	try {
@@ -135,16 +143,42 @@ export async function submitCustomOrder(order: CustomOrderRecord): Promise<Custo
 	return order;
 }
 
+function mergeOrders(remote: CustomOrderRecord[]): CustomOrderRecord[] {
+	const merged = new Map<string, CustomOrderRecord>();
+	for (const item of remote) merged.set(item.id, item);
+	for (const item of readLocalOrders()) {
+		if (!merged.has(item.id)) merged.set(item.id, item);
+	}
+	return Array.from(merged.values()).sort(
+		(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+	);
+}
+
+export function subscribeAllCustomOrders(
+	onUpdate: (orders: CustomOrderRecord[]) => void,
+	onError?: (err: string) => void,
+): () => void {
+	if (!isAdminAuthorized()) return () => {};
+	onUpdate(mergeOrders([]));
+	return subscribeFirestoreOrders(
+		(fsOrders) => {
+			onUpdate(mergeOrders(fsOrders));
+		},
+		(msg) => {
+			onError?.(msg);
+		},
+	);
+}
+
 export async function fetchAllCustomOrders(): Promise<CustomOrderRecord[]> {
-	const local = readLocalOrders();
 	const merged = new Map<string, CustomOrderRecord>();
 
-	if (typeof window !== "undefined" && auth.currentUser?.email === ADMIN_EMAIL) {
+	if (isAdminAuthorized()) {
 		try {
 			const fsOrders = await fetchFirestoreOrders();
 			for (const item of fsOrders) merged.set(item.id, item);
-		} catch {
-			// fallback to API / local
+		} catch (err) {
+			console.warn("Firestore order fetch error:", err);
 		}
 	}
 
@@ -162,7 +196,7 @@ export async function fetchAllCustomOrders(): Promise<CustomOrderRecord[]> {
 		// fallback to local
 	}
 
-	for (const item of local) {
+	for (const item of readLocalOrders()) {
 		if (!merged.has(item.id)) merged.set(item.id, item);
 	}
 
@@ -171,12 +205,42 @@ export async function fetchAllCustomOrders(): Promise<CustomOrderRecord[]> {
 	);
 }
 
+export async function lookupCustomOrderById(orderId: string): Promise<CustomOrderRecord | null> {
+	const want = orderId.trim().toUpperCase();
+	if (!want) return null;
+
+	const localMatch = readLocalOrders().find((entry) => entry.id.toUpperCase() === want);
+	if (localMatch) return localMatch;
+
+	if (typeof window !== "undefined") {
+		try {
+			const fsOrder = await fetchFirestoreOrderById(want);
+			if (fsOrder) return fsOrder;
+		} catch {
+			// continue to API fallback
+		}
+	}
+
+	try {
+		const response = await fetch("/api/custom-orders", { cache: "no-store" });
+		if (response.ok) {
+			const data = (await response.json()) as { orders?: CustomOrderRecord[] };
+			const apiMatch = data.orders?.find((entry) => entry.id.toUpperCase() === want);
+			if (apiMatch) return apiMatch;
+		}
+	} catch {
+		// ignore
+	}
+
+	return null;
+}
+
 export async function changeCustomOrderStatus(
 	id: string,
 	status: CustomOrderStatus,
 ): Promise<void> {
 	updateLocalOrderStatus(id, status);
-	if (typeof window !== "undefined" && auth.currentUser?.email === ADMIN_EMAIL) {
+	if (isAdminAuthorized()) {
 		try {
 			await updateFirestoreOrderStatus(id, status);
 		} catch {

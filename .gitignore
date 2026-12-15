@@ -7,6 +7,7 @@ dist-ssr/
 .tanstack/
 .nitro/
 .vinxi/
+.netlify/
 *.local
 __unconfig*
 todos.json

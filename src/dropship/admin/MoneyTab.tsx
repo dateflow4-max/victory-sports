@@ -4,17 +4,18 @@ import {
 	BreakdownElement,
 	Wallet,
 } from "@whop/elements-react";
-import { useEffect, useState } from "react";
-import { storeSendsOrders } from "../order-sender";
+import { useCallback, useEffect, useState } from "react";
+import firebaseConfig from "../../../firebase-applet-config.json";
 import { STORE_CONFIG } from "../../custom/store.config";
+import { type CustomOrderRecord, fetchAllCustomOrders } from "../../shop/custom-orders";
+import { listAllCatalogPieces } from "../../shop/dev-catalog";
+import { type DailyAnalyticsRow, fetchFirestoreAnalytics } from "../../shop/firestore-store";
+import { storeSendsOrders } from "../order-sender";
 import { hubCall, useElementToken } from "./hub-client";
-import { ElementTokenNote, HubElements } from "./HubElements";
+import { HubElements } from "./HubElements";
 import { MYCJ, PAY_IN_MYCJ, PAY_IN_MYCJ_WHOP_FULFILLMENT } from "./hub-shared";
 
-// The Money tab: the store's Whop balance and what's pending or held, from
-// Whop's own wallet elements (read-only token: `company:balance:read`), and
-// CJ's wallet, which only the store's own sender's Auto-pay draws on by
-// itself. Withdrawals stay on whop.com.
+// Analytics & Revenue tab: Live Firebase traffic, funnel, orders & revenue.
 
 type CjWallet =
 	| { state: "ok"; amount: number | null; frozen: number | null }
@@ -33,27 +34,227 @@ function usd(value: number | null): string {
 		: new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
 }
 
-function WhopBalance() {
-	const { token, status } = useElementToken("money");
-	if (!token) return <ElementTokenNote status={status} />;
+function ugx(value: number): string {
+	return `UGX ${Math.round(value).toLocaleString("en-US")}`;
+}
+
+function last7DateKeys(): string[] {
+	const out: string[] = [];
+	for (let i = 6; i >= 0; i -= 1) {
+		const d = new Date(Date.now() - i * 86_400_000);
+		out.push(d.toISOString().slice(0, 10));
+	}
+	return out;
+}
+
+function StoreAnalyticsDashboard(props: { liveOrders?: CustomOrderRecord[] }) {
+	const [fetchedOrders, setFetchedOrders] = useState<CustomOrderRecord[]>([]);
+	const [daily, setDaily] = useState<DailyAnalyticsRow[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState<string | null>(null);
+
+	const loadAnalytics = useCallback(async () => {
+		setLoading(true);
+		setError(null);
+		try {
+			const [ordersList, stats] = await Promise.all([
+				props.liveOrders && props.liveOrders.length > 0
+					? Promise.resolve(props.liveOrders)
+					: fetchAllCustomOrders(),
+				fetchFirestoreAnalytics(14),
+			]);
+			setFetchedOrders(ordersList);
+			setDaily(stats);
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Could not load Firebase analytics.");
+		} finally {
+			setLoading(false);
+		}
+	}, [props.liveOrders]);
+
+	useEffect(() => {
+		void loadAnalytics();
+	}, [loadAnalytics]);
+
+	const orders = props.liveOrders && props.liveOrders.length > 0 ? props.liveOrders : fetchedOrders;
+	const catalog = listAllCatalogPieces();
+	const availableCount = catalog.filter((p) => !p.sold).length;
+	const soldCount = catalog.filter((p) => p.sold).length;
+
+	const totalRevenue = orders.reduce((sum, o) => sum + (o.payment.totalUnits || 0), 0);
+	const completedRevenue = orders
+		.filter((o) => o.status === "completed")
+		.reduce((sum, o) => sum + (o.payment.totalUnits || 0), 0);
+	const pendingCount = orders.filter((o) => o.status === "pending").length;
+	const deliveryCount = orders.filter((o) => o.fulfillment === "delivery").length;
+	const pickupCount = orders.filter((o) => o.fulfillment === "pickup").length;
+
+	const totalViews = daily.reduce((s, d) => s + d.views, 0);
+	const totalBagAdds = daily.reduce((s, d) => s + d.bagAdds, 0);
+	const totalCheckouts = daily.reduce((s, d) => s + d.checkouts, 0);
+	const convRate = totalViews > 0 ? ((orders.length / totalViews) * 100).toFixed(1) : "0.0";
+
+	const topItemsMap = new Map<string, { title: string; qty: number; revenue: number }>();
+	for (const order of orders) {
+		for (const item of order.items) {
+			const key = item.title;
+			const prev = topItemsMap.get(key) ?? { title: item.title, qty: 0, revenue: 0 };
+			prev.qty += item.quantity;
+			prev.revenue += (item.shown?.units ?? 0) * item.quantity;
+			topItemsMap.set(key, prev);
+		}
+	}
+	const topItems = Array.from(topItemsMap.values())
+		.sort((a, b) => b.qty - a.qty)
+		.slice(0, 5);
+
+	const dailyMap = new Map(daily.map((d) => [d.date, d]));
+	const chartDays = last7DateKeys().map((date) => ({
+		date,
+		label: date.slice(5),
+		views: dailyMap.get(date)?.views ?? 0,
+		orders: dailyMap.get(date)?.orders ?? 0,
+	}));
+	const maxViews = Math.max(1, ...chartDays.map((d) => d.views));
+
 	return (
-		<HubElements>
-			<Wallet accessToken={token.token} accountId={token.accountId}>
-				<Balances accessToken={token.token}>
-					{/* The chart would need a stats scope too; the total is enough here. */}
-					<BalanceElement accessToken={token.token} hideChart />
-					<BreakdownElement />
-				</Balances>
-			</Wallet>
-		</HubElements>
+		<>
+			<section className="ad-card">
+				<div className="ad-row ad-between" style={{ marginBottom: 10 }}>
+					<div className="ad-row" style={{ gap: 8 }}>
+						<h2>Store Analytics</h2>
+						<span className="ad-badge" data-tone="good">Live Firebase</span>
+					</div>
+					<button
+						type="button"
+						className="ad-button ad-button-sm"
+						data-kind="quiet"
+						disabled={loading}
+						onClick={() => void loadAnalytics()}
+					>
+						{loading ? "Loading..." : "Refresh"}
+					</button>
+				</div>
+
+				{error ? (
+					<p className="ad-status" data-tone="bad" role="alert">
+						{error}
+					</p>
+				) : null}
+
+				<div className="ad-stats">
+					<div className="ad-stat">
+						<span className="ad-stat-label">Total Revenue</span>
+						<span className="ad-stat-value">{ugx(totalRevenue)}</span>
+					</div>
+					<div className="ad-stat">
+						<span className="ad-stat-label">Completed Sales</span>
+						<span className="ad-stat-value" data-tone="good">
+							{ugx(completedRevenue)}
+						</span>
+					</div>
+					<div className="ad-stat">
+						<span className="ad-stat-label">Orders ({pendingCount} pending)</span>
+						<span className="ad-stat-value">{orders.length}</span>
+					</div>
+					<div className="ad-stat">
+						<span className="ad-stat-label">Catalog Stock</span>
+						<span className="ad-stat-value">
+							{availableCount} live · {soldCount} sold
+						</span>
+					</div>
+				</div>
+
+				<div className="ad-stats" style={{ marginTop: 10 }}>
+					<div className="ad-stat">
+						<span className="ad-stat-label">Visitors (14d)</span>
+						<span className="ad-stat-value">{totalViews}</span>
+					</div>
+					<div className="ad-stat">
+						<span className="ad-stat-label">Bag Adds</span>
+						<span className="ad-stat-value">{totalBagAdds}</span>
+					</div>
+					<div className="ad-stat">
+						<span className="ad-stat-label">Checkouts Started</span>
+						<span className="ad-stat-value">{totalCheckouts}</span>
+					</div>
+					<div className="ad-stat">
+						<span className="ad-stat-label">Order Conversion</span>
+						<span className="ad-stat-value">{convRate}%</span>
+					</div>
+				</div>
+			</section>
+
+			<section className="ad-card">
+				<div className="ad-row ad-between" style={{ marginBottom: 10 }}>
+					<h2>Last 7 Days Traffic</h2>
+					<span className="ad-small">
+						Delivery: {deliveryCount} · Pickup: {pickupCount}
+					</span>
+				</div>
+				<div className="ad-bars" role="img" aria-label="Last 7 days store visitors">
+					{chartDays.map((day) => {
+						const pct = Math.max(6, Math.round((day.views / maxViews) * 100));
+						return (
+							<div key={day.date} className="ad-bar-col" title={`${day.date}: ${day.views} visitors, ${day.orders} orders`}>
+								<span className="ad-bar-num">{day.views}</span>
+								<div className="ad-bar-fill" style={{ height: `${pct}%` }} />
+								<span className="ad-bar-label">{day.label}</span>
+							</div>
+						);
+					})}
+				</div>
+			</section>
+
+			<section className="ad-card">
+				<div className="ad-row ad-between" style={{ marginBottom: 10 }}>
+					<h2>Top Ordered Pieces</h2>
+					<span className="ad-badge" data-tone={firebaseConfig.measurementId ? "good" : undefined}>
+						{firebaseConfig.measurementId ? "Google Analytics Active" : "Firestore Metrics Active"}
+					</span>
+				</div>
+				{topItems.length === 0 ? (
+					<div className="ad-empty">No orders recorded yet.</div>
+				) : (
+					<ul className="ad-orders">
+						{topItems.map((item) => (
+							<li key={item.title} className="ad-order" style={{ alignItems: "center" }}>
+								<span style={{ fontWeight: 600 }}>{item.title}</span>
+								<span className="ad-small">
+									{item.qty} {item.qty === 1 ? "unit" : "units"} · {ugx(item.revenue)}
+								</span>
+							</li>
+						))}
+					</ul>
+				)}
+			</section>
+		</>
 	);
 }
 
-export function MoneyTab() {
+function WhopBalance() {
+	const { token, status } = useElementToken("money");
+	if (!token && status !== null) return null;
+	if (!token) return null;
+	return (
+		<section className="ad-card">
+			<h2>Whop Balance</h2>
+			<HubElements>
+				<Wallet accessToken={token.token} accountId={token.accountId}>
+					<Balances accessToken={token.token}>
+						<BalanceElement accessToken={token.token} hideChart />
+						<BreakdownElement />
+					</Balances>
+				</Wallet>
+			</HubElements>
+		</section>
+	);
+}
+
+export function MoneyTab(props: { liveOrders?: CustomOrderRecord[] }) {
 	const [wallet, setWallet] = useState<CjWallet | null>(null);
 	const [payMode, setPayMode] = useState<"pay_in_cj" | "auto_pay" | null>(null);
 	useEffect(() => {
-		// shop: CJ's wallet only with the CJ option on.
 		if (!STORE_CONFIG.cjOption) return;
 		void (async () => {
 			const answer = await hubCall<{ cj: CjWallet; payMode?: "pay_in_cj" | "auto_pay" }>(
@@ -68,46 +269,40 @@ export function MoneyTab() {
 	}, []);
 	return (
 		<>
-			<section className="ad-card">
-				<h2>Whop balance</h2>
-				<p className="ad-hint">
-					What buyers paid, less Whop's fees: available, pending (with the dates it clears)
-					and any reserve. Withdraw on whop.com.
-				</p>
-				<WhopBalance />
-			</section>
+			<StoreAnalyticsDashboard liveOrders={props.liveOrders} />
+			<WhopBalance />
 			{STORE_CONFIG.cjOption ? (
-			<section className="ad-card">
-				<h2>CJ wallet</h2>
-				{wallet === null ? <p className="ad-hint">Checking...</p> : null}
-				{wallet?.state === "ok" ? (
-					<div className="ad-stats">
-						<div className="ad-stat">
-							<span className="ad-stat-label">Balance</span>
-							<span className="ad-stat-value">{usd(wallet.amount)}</span>
+				<section className="ad-card">
+					<h2>CJ wallet</h2>
+					{wallet === null ? <p className="ad-hint">Checking...</p> : null}
+					{wallet?.state === "ok" ? (
+						<div className="ad-stats">
+							<div className="ad-stat">
+								<span className="ad-stat-label">Balance</span>
+								<span className="ad-stat-value">{usd(wallet.amount)}</span>
+							</div>
+							<div className="ad-stat">
+								<span className="ad-stat-label">On hold at CJ</span>
+								<span className="ad-stat-value">{usd(wallet.frozen)}</span>
+							</div>
 						</div>
-						<div className="ad-stat">
-							<span className="ad-stat-label">On hold at CJ</span>
-							<span className="ad-stat-value">{usd(wallet.frozen)}</span>
-						</div>
-					</div>
-				) : null}
-				{wallet && wallet.state !== "ok" ? (
-					<p className="ad-status" data-tone="bad">
-						{CJ_WALLET_TEXT[wallet.state]}
+					) : null}
+					{wallet && wallet.state !== "ok" ? (
+						<p className="ad-status" data-tone="bad">
+							{CJ_WALLET_TEXT[wallet.state]}
+						</p>
+					) : null}
+					<p className="ad-hint" style={{ marginTop: 12 }}>
+						{!storeSendsOrders()
+							? `Whop Fulfillment sends your orders to CJ unpaid, and nothing pays CJ on its own. ${PAY_IN_MYCJ_WHOP_FULFILLMENT} This wallet works there too.`
+							: payMode === "auto_pay"
+								? "Auto-pay is on: CJ pays each order from this wallet as it arrives. Keep it funded, or orders wait under Needs attention."
+								: `Pay in CJ is on: orders wait unpaid in CJ until you pay them. ${PAY_IN_MYCJ} The wallet is only used by Auto-pay.`}{" "}
+						<a href={MYCJ.orders} target="_blank" rel="noreferrer">
+							Open MyCJ orders
+						</a>
 					</p>
-				) : null}
-				<p className="ad-hint" style={{ marginTop: 12 }}>
-					{!storeSendsOrders()
-						? `Whop Fulfillment sends your orders to CJ unpaid, and nothing pays CJ on its own. ${PAY_IN_MYCJ_WHOP_FULFILLMENT} This wallet works there too.`
-						: payMode === "auto_pay"
-							? "Auto-pay is on: CJ pays each order from this wallet as it arrives. Keep it funded, or orders wait under Needs attention."
-							: `Pay in CJ is on: orders wait unpaid in CJ until you pay them. ${PAY_IN_MYCJ} The wallet is only used by Auto-pay.`}{" "}
-					<a href={MYCJ.orders} target="_blank" rel="noreferrer">
-						Open MyCJ orders
-					</a>
-				</p>
-			</section>
+				</section>
 			) : null}
 		</>
 	);

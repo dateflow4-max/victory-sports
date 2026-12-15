@@ -12,28 +12,25 @@ import { useCartStore } from "../lib/cart";
 import { locatedOrUnknown } from "../lib/checkout/countries";
 import { buyerCountry } from "../lib/checkout/order.server";
 import { ORDER_COMPLETE_PATH } from "../lib/checkout/shared";
-import { testConnection } from "../lib/firebase";
 // dropship: the business's name in the header and footer.
 import { loadStoreName } from "../custom/layout/store-name.functions";
 import { loadOrigin } from "../custom/layout/link-preview.functions";
 import { LINK_PREVIEW } from "../custom/link-preview";
+import { testConnection } from "../lib/firebase";
+import { setFirestoreCategoriesCache } from "../shop/categories";
 import { setFirestoreCatalogCache } from "../shop/dev-catalog";
-import { fetchFirestorePieces } from "../shop/firestore-store";
+import { fetchFirestoreCategories, fetchFirestorePieces, trackStoreMetric } from "../shop/firestore-store";
 // shop: the store's look, header, footer and bag.
 import { FONT_PRELOADS, SHOP_STYLES } from "../shop/styles";
 import { Bag } from "../shop/ui/Bag";
 import { AnnouncementBar, ShopFooter, ShopHeader, MobileBottomNav } from "../shop/ui/Chrome";
+import { type BeforeInstallPromptEvent, EngagementPrompts } from "../shop/ui/EngagementPrompts";
 // This file replaces the one the scaffold generated, which is where the global
 // stylesheet was imported: without this line Tailwind and the reset never load.
 import styles from "../styles.css?url";
 // shop: the store's colors (src/blueprint/theme.css), on every page, checkout
 // included, as written there.
 import themeCss from "../blueprint/theme.css?raw";
-
-interface BeforeInstallPromptEvent extends Event {
-	prompt: () => Promise<void>;
-	userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-}
 
 class AppErrorBoundary extends Component<
 	{ children: ReactNode },
@@ -114,16 +111,29 @@ function RootLayout() {
 	}, []);
 
 	useEffect(() => {
-		void testConnection();
-		void fetchFirestorePieces()
-			.then((pieces) => {
-				if (pieces.length > 0) setFirestoreCatalogCache(pieces);
-			})
-			.catch((err) => {
-				console.warn("Firestore initial catalog sync skipped:", err);
-			});
-
 		if (typeof window === "undefined") return;
+
+		// Defer remote Firebase catalog/category sync briefly so first paint & rack animation stay instant.
+		const syncTimer = window.setTimeout(() => {
+			void testConnection();
+			if (!window.location.pathname.startsWith("/admin")) {
+				void trackStoreMetric("views");
+			}
+			void fetchFirestorePieces()
+				.then((pieces) => {
+					setFirestoreCatalogCache(pieces);
+				})
+				.catch((err) => {
+					console.warn("Firestore initial catalog sync skipped:", err);
+				});
+			void fetchFirestoreCategories()
+				.then((cats) => {
+					setFirestoreCategoriesCache(cats);
+				})
+				.catch((err) => {
+					console.warn("Firestore initial categories sync skipped:", err);
+				});
+		}, 120);
 
 		if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
 			void navigator.serviceWorker.register("/sw.js").catch(() => {
@@ -141,6 +151,7 @@ function RootLayout() {
 		window.addEventListener("beforeinstallprompt", onBeforeInstall);
 		window.addEventListener("appinstalled", onAppInstalled);
 		return () => {
+			window.clearTimeout(syncTimer);
 			window.removeEventListener("beforeinstallprompt", onBeforeInstall);
 			window.removeEventListener("appinstalled", onAppInstalled);
 		};
@@ -153,14 +164,14 @@ function RootLayout() {
 		setInstallPrompt(null);
 	};
 
-	// Checkout and order confirmation draw their own header, and store links
-	// there would pull the buyer away mid-purchase.
+	// Checkout, order confirmation, and /admin draw their own isolated workspace.
 	const pathname = useRouterState({
 		select: (state) => (state.resolvedLocation ?? state.location).pathname,
 	});
 	const focused =
 		pathname.startsWith("/checkout") ||
-		pathname.startsWith(ORDER_COMPLETE_PATH);
+		pathname.startsWith(ORDER_COMPLETE_PATH) ||
+		pathname.startsWith("/admin");
 
 	if (focused) {
 		return (
@@ -194,6 +205,11 @@ function RootLayout() {
 			/>
 			<MobileBottomNav cartCount={cartCount} onCartOpen={openCart} />
 			<Bag open={cartOpen} onClose={closeCart} />
+			<EngagementPrompts
+				pathname={pathname}
+				installPrompt={installPrompt}
+				onInstall={handleInstall}
+			/>
 		</div>
 	);
 }

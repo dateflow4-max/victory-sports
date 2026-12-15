@@ -3,7 +3,13 @@ import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "re
 import { SHOP } from "../../custom/shop.config";
 import { STORE_CONFIG } from "../../custom/store.config";
 import { useCartStore } from "../../lib/cart";
-import { devCatalogItems, readStoredCustomPieces } from "../dev-catalog";
+import {
+	BASE_PIECES,
+	devCatalogItems,
+	hasFirestoreCatalogLoaded,
+	readPieceOverrides,
+	readStoredCustomPieces,
+} from "../dev-catalog";
 import type { PagePiece, PiecesData } from "../piece.functions";
 import { keepPieces } from "../pieces-now";
 import { pieceOf } from "../rack";
@@ -336,7 +342,7 @@ function Strip(props: { pieces: PagePiece[]; onSwap: () => void }) {
 
 export function PiecePage(props: { data: PiecesData; slug: string }) {
 	const { data } = props;
-	const [clientPieces, setClientPieces] = useState<PagePiece[]>([]);
+	const [catalogTick, setCatalogTick] = useState(0);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const galleryRef = useRef<HTMLDivElement>(null);
 	const [detailsOpen, setDetailsOpen] = useState(false);
@@ -347,33 +353,47 @@ export function PiecePage(props: { data: PiecesData; slug: string }) {
 	useEffect(() => keepPieces(data), [data]);
 
 	useEffect(() => {
-		const syncPieces = () => {
-			const stored = readStoredCustomPieces();
-			if (stored.length === 0) {
-				setClientPieces([]);
-				return;
-			}
-			const additions: PagePiece[] = devCatalogItems()
-				.filter((item) => stored.some((c) => c.slug === item.slug))
-				.map((item) => {
-					const base = pieceOf(item);
-					return {
-						...base,
-						photos: item.photos.length > 0 ? item.photos : base.front ? [base.front] : [],
-						tagSize: item.meta.tagSize,
-					};
-				});
-			setClientPieces(additions);
-		};
+		const syncPieces = () => setCatalogTick((t) => t + 1);
 		syncPieces();
 		window.addEventListener("victory:admin-update", syncPieces);
 		return () => window.removeEventListener("victory:admin-update", syncPieces);
 	}, []);
 
 	const allPiecesMap = new Map<string, PagePiece>();
-	for (const p of clientPieces) allPiecesMap.set(p.slug, p);
-	for (const p of data.pieces) {
-		if (!allPiecesMap.has(p.slug)) allPiecesMap.set(p.slug, p);
+	const isClientSynced =
+		catalogTick > 0 &&
+		(hasFirestoreCatalogLoaded() ||
+			readStoredCustomPieces().length > 0 ||
+			Object.keys(readPieceOverrides()).length > 0);
+	if (isClientSynced) {
+		const hiddenSlugs = new Set<string>();
+		for (const p of readStoredCustomPieces()) {
+			if (p.hidden) hiddenSlugs.add(p.slug);
+		}
+		for (const [slug, ov] of Object.entries(readPieceOverrides())) {
+			if (ov?.hidden) hiddenSlugs.add(slug);
+		}
+		for (const item of devCatalogItems()) {
+			const base = pieceOf(item);
+			allPiecesMap.set(item.slug, {
+				...base,
+				photos: item.photos.length > 0 ? item.photos : base.front ? [base.front] : [],
+				tagSize: item.meta.tagSize,
+			});
+		}
+		for (const p of data.pieces) {
+			if (
+				!hiddenSlugs.has(p.slug) &&
+				!allPiecesMap.has(p.slug) &&
+				!BASE_PIECES.some((b) => b.slug === p.slug)
+			) {
+				allPiecesMap.set(p.slug, p);
+			}
+		}
+	} else {
+		for (const p of data.pieces) {
+			allPiecesMap.set(p.slug, p);
+		}
 	}
 	const allPieces = Array.from(allPiecesMap.values());
 	const piece = allPieces.find((entry) => entry.slug === props.slug || entry.id === props.slug) ?? null;

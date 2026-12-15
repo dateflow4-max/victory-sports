@@ -1,4 +1,4 @@
-const CACHE_NAME = "victory-sports-v1";
+const CACHE_NAME = "victory-sports-v2";
 const PRECACHE_ASSETS = [
   "/",
   "/manifest.json",

@@ -9,6 +9,7 @@ import { CART_VERSION, type CartLine, migrateSavedCart } from "./cart-migrate";
 import { lineQuantity } from "./checkout/order";
 import { keepLinkCodes } from "./checkout/link-codes";
 import { parseSearchAsText } from "./search-text";
+import { trackStoreMetric } from "../shop/firestore-store";
 
 export type { CartLine };
 
@@ -110,6 +111,7 @@ export const useCartStore = create<CartState>()(
 				set((state) => {
 					const added = lineQuantity(line.quantity);
 					if (added < 1) return state;
+					void trackStoreMetric("bagAdds");
 					const existing = state.lines.find(
 						(entry) => entry.planId === line.planId,
 					);
