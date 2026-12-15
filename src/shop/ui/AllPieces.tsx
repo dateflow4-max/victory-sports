@@ -15,6 +15,7 @@ import { smartFilterAndSort } from "../smart-search";
 import { priceText } from "./Cards";
 import { SHOE_MODELS } from "./FootwearStudio";
 import { PhonePhoto } from "./PhonePhoto";
+import { WishlistButton } from "./WishlistButton";
 
 const GRID_STYLES = `
 .g-root { max-width: 1296px; margin: 0 auto; padding: 24px 48px 72px; }
@@ -251,7 +252,20 @@ export function AllPieces(props: {
 						{shownPieces.map((piece, at) => {
 							const isGear = piece.tag === "gear";
 							return (
-								<li key={piece.id}>
+								<li key={piece.id} style={{ position: "relative" }}>
+									<WishlistButton
+										item={{
+											id: piece.id,
+											slug: piece.slug,
+											title: piece.title,
+											price: piece.price?.units ?? 0,
+											priceFormatted: priceText(piece.price) ?? "",
+											size: piece.size ?? "",
+											image: piece.front ?? "",
+											category: piece.category ?? undefined,
+										}}
+										style={{ position: "absolute", top: 8, right: 8, zIndex: 5 }}
+									/>
 									<Link
 										className={piece.available ? "g-card" : "g-card sold"}
 										to="/piece/$slug"
@@ -276,7 +290,20 @@ export function AllPieces(props: {
 						})}
 
 						{shownShoes.map((shoe) => (
-							<li key={shoe.id}>
+							<li key={shoe.id} style={{ position: "relative" }}>
+								<WishlistButton
+									item={{
+										id: shoe.id,
+										slug: shoe.id,
+										title: shoe.name,
+										price: shoe.basePrice,
+										priceFormatted: `UGX ${shoe.basePrice.toLocaleString("en-US")}`,
+										size: "Adult UK/US",
+										image: shoe.image,
+										category: "footwear",
+									}}
+									style={{ position: "absolute", top: 8, right: 8, zIndex: 5 }}
+								/>
 								<Link
 									className="g-card"
 									to="/footwear"

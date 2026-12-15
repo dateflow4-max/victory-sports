@@ -107,9 +107,37 @@ export const SHOP_STYLES = `${FONT_FACES}
 	.m-mobile-nav a:hover { color: var(--accent); }
 	.m-hide-sm { display: none; }
 }
-@media (max-width: 480px) {
-	.m-brand { font-size: 18px; }
-	.m-actions .m-icon { width: 40px; }
+@media (max-width: 640px) {
+	.m-head-row {
+		display: flex !important;
+		justify-content: space-between !important;
+		align-items: center !important;
+		padding: 8px 12px !important;
+		gap: 6px !important;
+	}
+	.m-brand {
+		font-size: 14px;
+		justify-self: auto;
+		display: flex;
+		align-items: center;
+	}
+	.m-brand-text {
+		display: none !important;
+	}
+	.m-actions {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.m-actions .m-text-label {
+		display: none !important;
+	}
+	.m-actions .m-bag-btn {
+		height: 34px !important;
+		padding: 0 10px !important;
+		font-size: 11px !important;
+		gap: 4px !important;
+	}
 }
 
 /* Hero: the words sit on a solid panel, never on the photo itself */
@@ -375,11 +403,13 @@ export const SHOP_STYLES = `${FONT_FACES}
 .m-lockup > span { font-family: var(--display); font-weight: 400; line-height: .86; letter-spacing: -.01em; white-space: pre-line; text-align: left; color: #121212; }
 .m-mark { width: 30px; height: 30px; }
 .dc .m-bag-btn { height: 34px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 999px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 500; font-stretch: 112%; transition: background .25s, color .25s; }
-.dc .m-bag-btn:hover { background: var(--ink); color: var(--paper); }
+.dc .m-bag-btn:hover { background: var(--ink); color: #ffffff !important; }
 .m-btn { border-radius: 999px; min-height: 48px; font-size: 15px; font-weight: 600; background: var(--accent); border-color: var(--accent); color: var(--accent-ink) !important; }
-.m-btn:hover { background: var(--ink); border-color: var(--ink); }
+.m-btn:hover { background: var(--ink); border-color: var(--ink); color: #ffffff !important; }
 .m-btn-line { background: transparent; border-color: var(--ink); color: var(--ink) !important; }
-.m-btn-light { background: var(--ink); border-color: var(--ink); color: var(--paper) !important; }
+.m-btn-line:hover { background: var(--ink) !important; color: #ffffff !important; }
+.m-btn-light { background: var(--ink); border-color: var(--ink); color: #ffffff !important; }
+.m-btn-light:hover { background: var(--accent); border-color: var(--accent); color: #ffffff !important; }
 .m-h2 { font-weight: 800; font-stretch: 125%; text-transform: uppercase; letter-spacing: -.02em; font-size: clamp(26px, 3vw, 44px); line-height: .95; }
 .m-cap { font-size: 11px; font-stretch: 112%; }
 .m-bag { background: var(--paper); }

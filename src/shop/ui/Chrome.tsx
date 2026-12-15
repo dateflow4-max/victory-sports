@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SHOP } from "../../custom/shop.config";
 import { STORE_CONFIG } from "../../custom/store.config";
+import { useWishlistStore } from "../../lib/wishlist";
 import { listAllCatalogPieces } from "../dev-catalog";
 import { smartFilterAndSort } from "../smart-search";
 import { SHOE_MODELS } from "./FootwearStudio";
@@ -105,10 +106,10 @@ export function AnnouncementBar() {
 
 /** The store's logo: its mark (store.config.ts `logo`) beside its name. */
 export function Lockup(props: { name: string }) {
-	const { lowercase, stacked } = STORE_CONFIG.logo;
+	const { lowercase } = STORE_CONFIG.logo;
 	const name = lowercase ? props.name.toLowerCase() : props.name;
 	return (
-		<span className="m-lockup">
+		<span className="m-lockup" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
 			<img
 				src="/brand/logo.png"
 				alt="Victory Sports Hub Logo"
@@ -120,9 +121,12 @@ export function Lockup(props: { name: string }) {
 					objectFit: "cover",
 					border: "1.5px solid rgba(0, 255, 102, 0.45)",
 					boxShadow: "0 0 10px rgba(0, 255, 102, 0.35)",
+					flexShrink: 0,
 				}}
 			/>
-			<span style={{ color: "#121212" }}>{stacked ? name.replace(" ", "\n") : name}</span>
+			<span className="m-brand-text" style={{ color: "#121212", fontWeight: 700, fontSize: 16 }}>
+				{name}
+			</span>
 		</span>
 	);
 }
@@ -162,6 +166,7 @@ export function ShopHeader(props: {
 }) {
 	const [menu, setMenu] = useState(false);
 	const mobileWrapRef = useRef<HTMLDivElement>(null);
+	const wishlistCount = useWishlistStore((state) => state.items.length);
 	useScrollFade();
 
 	useEffect(() => {
@@ -185,6 +190,17 @@ export function ShopHeader(props: {
 					<Lockup name={props.storeName} />
 				</Link>
 				<div className="m-actions">
+					<Link
+						to="/wishlist"
+						className="m-bag-btn m-wishlist-header-btn"
+						aria-label={`Wishlist, ${wishlistCount} items`}
+					>
+						<svg width="16" height="16" viewBox="0 0 24 24" fill={wishlistCount > 0 ? "#ef4444" : "none"} stroke={wishlistCount > 0 ? "#ef4444" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+							<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+						</svg>
+						<span className="m-text-label">Wishlist</span>
+						{wishlistCount > 0 ? <span className="m-count-badge">({wishlistCount})</span> : null}
+					</Link>
 					<button
 						type="button"
 						className="m-bag-btn"
@@ -192,7 +208,13 @@ export function ShopHeader(props: {
 						onClick={props.onCartOpen}
 						aria-label={`Open bag, ${props.cartCount} items`}
 					>
-						Bag ({props.cartCount})
+						<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ marginRight: 2 }}>
+							<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+							<line x1="3" y1="6" x2="21" y2="6" />
+							<path d="M16 10a4 4 0 0 1-8 0" />
+						</svg>
+						<span className="m-text-label">Bag</span>
+						<span>({props.cartCount})</span>
 					</button>
 				</div>
 			</div>
@@ -366,6 +388,9 @@ export function MobileBottomNav(props: { cartCount: number; onCartOpen: () => vo
 								</Link>
 								<Link to="/gallery" onClick={() => setSheet("none")}>
 									Store Gallery
+								</Link>
+								<Link to="/wishlist" onClick={() => setSheet("none")}>
+									Saved Wishlist
 								</Link>
 								<div style={{ display: "flex", gap: 14, paddingTop: 10, fontSize: 13, color: "var(--muted)" }}>
 									<Link to="/track" style={{ border: 0, padding: 0, fontWeight: 500 }} onClick={() => setSheet("none")}>

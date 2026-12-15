@@ -16,6 +16,7 @@ import { Route as FootwearRouteImport } from './routes/footwear'
 import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as OrderCompleteRouteImport } from './routes/order-complete'
 import { Route as TrackRouteImport } from './routes/track'
+import { Route as WishlistRouteImport } from './routes/wishlist'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminConnectRouteImport } from './routes/admin.connect'
 import { Route as AdminImportRouteImport } from './routes/admin.import'
@@ -74,6 +75,11 @@ const OrderCompleteRoute = OrderCompleteRouteImport.update({
 const TrackRoute = TrackRouteImport.update({
   id: '/track',
   path: '/track',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WishlistRoute = WishlistRouteImport.update({
+  id: '/wishlist',
+  path: '/wishlist',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/gallery': typeof GalleryRoute
   '/order-complete': typeof OrderCompleteRoute
   '/track': typeof TrackRoute
+  '/wishlist': typeof WishlistRoute
   '/admin/connect': typeof AdminConnectRoute
   '/admin/import': typeof AdminImportRoute
   '/api/custom-orders': typeof ApiCustomOrdersRoute
@@ -237,6 +244,7 @@ export interface FileRoutesByTo {
   '/gallery': typeof GalleryRoute
   '/order-complete': typeof OrderCompleteRoute
   '/track': typeof TrackRoute
+  '/wishlist': typeof WishlistRoute
   '/admin/connect': typeof AdminConnectRoute
   '/admin/import': typeof AdminImportRoute
   '/api/custom-orders': typeof ApiCustomOrdersRoute
@@ -271,6 +279,7 @@ export interface FileRoutesById {
   '/gallery': typeof GalleryRoute
   '/order-complete': typeof OrderCompleteRoute
   '/track': typeof TrackRoute
+  '/wishlist': typeof WishlistRoute
   '/admin/connect': typeof AdminConnectRoute
   '/admin/import': typeof AdminImportRoute
   '/api/custom-orders': typeof ApiCustomOrdersRoute
@@ -306,6 +315,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/order-complete'
     | '/track'
+    | '/wishlist'
     | '/admin/connect'
     | '/admin/import'
     | '/api/custom-orders'
@@ -338,6 +348,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/order-complete'
     | '/track'
+    | '/wishlist'
     | '/admin/connect'
     | '/admin/import'
     | '/api/custom-orders'
@@ -371,6 +382,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/order-complete'
     | '/track'
+    | '/wishlist'
     | '/admin/connect'
     | '/admin/import'
     | '/api/custom-orders'
@@ -405,6 +417,7 @@ export interface RootRouteChildren {
   GalleryRoute: typeof GalleryRoute
   OrderCompleteRoute: typeof OrderCompleteRoute
   TrackRoute: typeof TrackRoute
+  WishlistRoute: typeof WishlistRoute
   ApiCustomOrdersRoute: typeof ApiCustomOrdersRoute
   ApiCustomPiecesRoute: typeof ApiCustomPiecesRoute
   ApiSetupStatusRoute: typeof ApiSetupStatusRoute
@@ -477,6 +490,13 @@ declare module '@tanstack/react-router' {
       path: '/track'
       fullPath: '/track'
       preLoaderRoute: typeof TrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wishlist': {
+      id: '/wishlist'
+      path: '/wishlist'
+      fullPath: '/wishlist'
+      preLoaderRoute: typeof WishlistRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -672,6 +692,7 @@ const rootRouteChildren: RootRouteChildren = {
   GalleryRoute: GalleryRoute,
   OrderCompleteRoute: OrderCompleteRoute,
   TrackRoute: TrackRoute,
+  WishlistRoute: WishlistRoute,
   ApiCustomOrdersRoute: ApiCustomOrdersRoute,
   ApiCustomPiecesRoute: ApiCustomPiecesRoute,
   ApiSetupStatusRoute: ApiSetupStatusRoute,

@@ -6,6 +6,7 @@ import { type Amount, money } from "../../lib/checkout/order";
 import type { CatalogItem } from "../catalog.server";
 import { type Kind, kindOf, packCount, photosFor, sortSizes, swatchOf, valueOf, valuesOf } from "../pieces";
 import { triggerFlyToBag } from "./bag-motion";
+import { WishlistButton } from "./WishlistButton";
 
 /** Adds one of an option to the bag and triggers fly-to-bag animation. */
 export function useAddToBag() {
@@ -103,7 +104,19 @@ export function ProductCard(props: { item: CatalogItem; color?: string | null; a
 
 	return (
 		<div className="m-card">
-			<div className="m-card-photo">
+			<div className="m-card-photo" style={{ position: "relative" }}>
+				<WishlistButton
+					item={{
+						id: item.id,
+						slug: item.slug,
+						title: item.title,
+						price: item.quick?.price?.units ?? 0,
+						priceFormatted: item.priceLabel ? cleanPrice(item.priceLabel) ?? "" : "",
+						size: sizes[0] ?? "",
+						image: photos[0] ?? item.image ?? "",
+					}}
+					style={{ position: "absolute", top: 8, right: 8, zIndex: 5 }}
+				/>
 				<Link to="/products/$slug" params={{ slug: item.slug }} search={search} tabIndex={-1} aria-hidden="true">
 					{photos[0] ? <img className="m-a" src={photos[0]} alt="" loading="lazy" /> : null}
 					{photos[1] ? <img className="m-b" src={photos[1]} alt="" loading="lazy" /> : null}

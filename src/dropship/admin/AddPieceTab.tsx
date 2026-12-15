@@ -13,14 +13,14 @@ import {
 	updatePieceOverride,
 } from "../../shop/dev-catalog";
 import {
-	addFirestoreGalleryPhoto,
-	deleteFirestorePiece,
-	fetchFirestorePieces,
-	hideFirestorePiece,
-	toggleFirestorePieceRack,
-	toggleFirestorePieceSold,
-	upsertFirestorePiece,
-} from "../../shop/firestore-store";
+	addSupabaseGalleryPhoto,
+	deleteSupabasePiece,
+	fetchSupabasePieces,
+	hideSupabasePiece,
+	toggleSupabasePieceRack,
+	toggleSupabasePieceSold,
+	upsertSupabasePiece,
+} from "../../shop/supabase-store";
 
 const GALLERY_STORAGE_KEY = "victory_store_gallery";
 
@@ -128,8 +128,8 @@ export function AddPieceTab() {
 
 	const refreshInventoryAndGallery = useCallback(async () => {
 		try {
-			const fsPieces = await fetchFirestorePieces();
-			setFsSlugs(new Set(fsPieces.filter((p) => !p.hidden).map((p) => p.slug)));
+			const fsPieces = await fetchSupabasePieces();
+			setFsSlugs(new Set(fsPieces.filter((p: { hidden?: boolean; slug: string }) => !p.hidden).map((p: { slug: string }) => p.slug)));
 			if (fsPieces.length > 0) {
 				setFirestoreCatalogCache(fsPieces);
 			}
@@ -239,7 +239,7 @@ export function AddPieceTab() {
 		};
 
 		try {
-			await upsertFirestorePiece(newPiece, 1);
+			await upsertSupabasePiece(newPiece, 1);
 			await addDevPiece(newPiece);
 			setSuccessSlug(slug);
 			setTitle("");
@@ -261,11 +261,11 @@ export function AddPieceTab() {
 		setInventoryMsg(null);
 		try {
 			if (fsSlugs.has(piece.slug)) {
-				await toggleFirestorePieceSold(piece.slug, nextSold);
+				await toggleSupabasePieceSold(piece.slug, nextSold);
 			} else {
 				const starter = starterPiecesAsInputs().find((s) => s.slug === piece.slug);
 				if (starter) {
-					await upsertFirestorePiece({ ...starter, sold: nextSold }, 20);
+					await upsertSupabasePiece({ ...starter, sold: nextSold }, 20);
 				}
 			}
 			await updatePieceOverride(piece.slug, { sold: nextSold });
@@ -280,11 +280,11 @@ export function AddPieceTab() {
 		setInventoryMsg(null);
 		try {
 			if (fsSlugs.has(piece.slug)) {
-				await toggleFirestorePieceRack(piece.slug, nextRack);
+				await toggleSupabasePieceRack(piece.slug, nextRack);
 			} else {
 				const starter = starterPiecesAsInputs().find((s) => s.slug === piece.slug);
 				if (starter) {
-					await upsertFirestorePiece({ ...starter, showOnRack: nextRack }, 20);
+					await upsertSupabasePiece({ ...starter, showOnRack: nextRack }, 20);
 				}
 			}
 			await updatePieceOverride(piece.slug, { showOnRack: nextRack });
@@ -354,7 +354,7 @@ export function AddPieceTab() {
 		};
 
 		try {
-			await upsertFirestorePiece(updatedPiece, 1);
+			await upsertSupabasePiece(updatedPiece, 1);
 			await updatePieceOverride(editingPiece.slug, {
 				hidden: false,
 				title: updatedPiece.title,
@@ -384,9 +384,9 @@ export function AddPieceTab() {
 		try {
 			const starter = starterPiecesAsInputs().find((s) => s.slug === slug);
 			if (starter) {
-				await hideFirestorePiece(slug, starter);
+				await hideSupabasePiece(slug, starter);
 			} else if (fsSlugs.has(slug)) {
-				await deleteFirestorePiece(slug);
+				await deleteSupabasePiece(slug);
 			}
 			await removeCustomPiece(slug);
 			await updatePieceOverride(slug, { hidden: true });
@@ -406,7 +406,7 @@ export function AddPieceTab() {
 				const item = starters[i];
 				if (!item) continue;
 				if (!fsSlugs.has(item.slug)) {
-					await upsertFirestorePiece(item, (i + 1) * 10);
+					await upsertSupabasePiece(item, (i + 1) * 10);
 				}
 			}
 			await refreshInventoryAndGallery();
@@ -430,7 +430,7 @@ export function AddPieceTab() {
 			area: "Showroom Upload",
 		};
 		try {
-			await addFirestoreGalleryPhoto(photo);
+			await addSupabaseGalleryPhoto(photo);
 			try {
 				const raw = window.localStorage.getItem(GALLERY_STORAGE_KEY);
 				const existing = raw ? JSON.parse(raw) : [];

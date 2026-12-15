@@ -1,12 +1,12 @@
 import type { CartLine } from "../lib/cart-migrate";
 import {
-	createFirestoreOrder,
-	fetchFirestoreOrderById,
-	fetchFirestoreOrders,
-	subscribeFirestoreOrders,
+	createSupabaseOrder,
+	fetchSupabaseOrderById,
+	fetchSupabaseOrders,
+	subscribeSupabaseOrders,
 	trackStoreMetric,
-	updateFirestoreOrderStatus,
-} from "./firestore-store";
+	updateSupabaseOrderStatus,
+} from "./supabase-store";
 
 function isAdminAuthorized(): boolean {
 	if (typeof window === "undefined") return false;
@@ -121,10 +121,10 @@ export async function submitCustomOrder(order: CustomOrderRecord): Promise<Custo
 	saveLocalOrder(order);
 	if (typeof window !== "undefined") {
 		try {
-			await createFirestoreOrder(order);
+			await createSupabaseOrder(order);
 			void trackStoreMetric("orders");
 		} catch (err) {
-			console.error("Failed to save order to Firebase:", err);
+			console.error("Failed to save order to Supabase:", err);
 		}
 	}
 	try {
@@ -160,9 +160,9 @@ export function subscribeAllCustomOrders(
 ): () => void {
 	if (!isAdminAuthorized()) return () => {};
 	onUpdate(mergeOrders([]));
-	return subscribeFirestoreOrders(
-		(fsOrders) => {
-			onUpdate(mergeOrders(fsOrders));
+	return subscribeSupabaseOrders(
+		(sbOrders) => {
+			onUpdate(mergeOrders(sbOrders));
 		},
 		(msg) => {
 			onError?.(msg);
@@ -175,10 +175,10 @@ export async function fetchAllCustomOrders(): Promise<CustomOrderRecord[]> {
 
 	if (isAdminAuthorized()) {
 		try {
-			const fsOrders = await fetchFirestoreOrders();
-			for (const item of fsOrders) merged.set(item.id, item);
+			const sbOrders = await fetchSupabaseOrders();
+			for (const item of sbOrders) merged.set(item.id, item);
 		} catch (err) {
-			console.warn("Firestore order fetch error:", err);
+			console.warn("Supabase order fetch error:", err);
 		}
 	}
 
@@ -214,8 +214,8 @@ export async function lookupCustomOrderById(orderId: string): Promise<CustomOrde
 
 	if (typeof window !== "undefined") {
 		try {
-			const fsOrder = await fetchFirestoreOrderById(want);
-			if (fsOrder) return fsOrder;
+			const sbOrder = await fetchSupabaseOrderById(want);
+			if (sbOrder) return sbOrder;
 		} catch {
 			// continue to API fallback
 		}
@@ -242,9 +242,9 @@ export async function changeCustomOrderStatus(
 	updateLocalOrderStatus(id, status);
 	if (isAdminAuthorized()) {
 		try {
-			await updateFirestoreOrderStatus(id, status);
+			await updateSupabaseOrderStatus(id, status);
 		} catch {
-			// offline or not in Firestore yet
+			// offline or not in Supabase yet
 		}
 	}
 	try {

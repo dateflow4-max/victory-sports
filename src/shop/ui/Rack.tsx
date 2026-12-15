@@ -16,6 +16,7 @@ import { priceText, useAddToBag } from "./Cards";
 import { SHOE_MODELS } from "./FootwearStudio";
 import { Reviews, Signup } from "./Home";
 import { type RackEngine, startRack } from "./rack-engine";
+import { WishlistButton } from "./WishlistButton";
 
 // The home page: the rack. Every piece the store sells hangs side-on on a
 // chrome rail (rack-engine.ts moves it); a click opens the piece in the
@@ -732,14 +733,44 @@ export function RackView(props: {
 										</div>
 									) : null}
 									{sold || !piece.planId ? (
-										<button className="r-pill r-big" type="button" disabled>
-											Sold
-										</button>
+										<div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8 }}>
+											<button className="r-pill r-big" type="button" disabled>
+												Sold
+											</button>
+											<WishlistButton
+												item={{
+													id: piece.id,
+													slug: piece.slug,
+													title: piece.title,
+													price: piece.price?.units ?? 0,
+													priceFormatted: priceText(piece.price) ?? "",
+													size: piece.size ?? "",
+													image: piece.front ?? "",
+												}}
+												label={true}
+												style={{ height: 46, padding: "0 14px", borderRadius: 999 }}
+											/>
+										</div>
 									) : (
 										<>
-											<Link className="r-pill r-solid r-big" to="/checkout/$planId" params={{ planId: piece.planId }} search={{ quantity: 1, items: `${piece.planId}:1` }}>
-												{SHOP.buyLabel}
-											</Link>
+											<div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8 }}>
+												<Link className="r-pill r-solid r-big" to="/checkout/$planId" params={{ planId: piece.planId }} search={{ quantity: 1, items: `${piece.planId}:1` }}>
+													{SHOP.buyLabel}
+												</Link>
+												<WishlistButton
+													item={{
+														id: piece.id,
+														slug: piece.slug,
+														title: piece.title,
+														price: piece.price?.units ?? 0,
+														priceFormatted: priceText(piece.price) ?? "",
+														size: piece.size ?? "",
+														image: piece.front ?? "",
+													}}
+													label={true}
+													style={{ height: 46, padding: "0 14px", borderRadius: 999 }}
+												/>
+											</div>
 											<button
 												className="r-pill r-big"
 												type="button"

@@ -17,6 +17,7 @@ import { BackLink } from "./Back";
 import { priceText, useAddToBag } from "./Cards";
 import { Reviews } from "./Home";
 import { PhonePhoto } from "./PhonePhoto";
+import { WishlistButton } from "./WishlistButton";
 
 // A piece's own page (/piece/<slug>): where ads, link previews and the grid
 // of every piece land. Still and fast, with no rack motion: Back, the gallery,
@@ -464,14 +465,46 @@ export function PiecePage(props: { data: PiecesData; slug: string }) {
 							) : null}
 							<div className="p-actions">
 								{sold || !piece.planId ? (
-									<button className="p-btn" type="button" disabled>
-										Sold
-									</button>
+									<div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10 }}>
+										<button className="p-btn" type="button" disabled>
+											Sold
+										</button>
+										<WishlistButton
+											item={{
+												id: piece.id,
+												slug: piece.slug,
+												title: piece.title,
+												price: piece.price?.units ?? 0,
+												priceFormatted: priceText(piece.price) ?? "",
+												size: piece.size ?? "",
+												image: piece.front ?? "",
+												category: piece.category ?? undefined,
+											}}
+											label={true}
+											style={{ height: 52, padding: "0 18px", borderRadius: 999 }}
+										/>
+									</div>
 								) : (
 									<>
-										<Link className="p-btn p-solid" to="/checkout/$planId" params={{ planId: piece.planId }} search={{ quantity: 1, items: `${piece.planId}:1` }}>
-											{SHOP.buyLabel}
-										</Link>
+										<div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10 }}>
+											<Link className="p-btn p-solid" to="/checkout/$planId" params={{ planId: piece.planId }} search={{ quantity: 1, items: `${piece.planId}:1` }}>
+												{SHOP.buyLabel}
+											</Link>
+											<WishlistButton
+												item={{
+													id: piece.id,
+													slug: piece.slug,
+													title: piece.title,
+													price: piece.price?.units ?? 0,
+													priceFormatted: priceText(piece.price) ?? "",
+													size: piece.size ?? "",
+													image: piece.front ?? "",
+													category: piece.category ?? undefined,
+												}}
+												label={true}
+												style={{ height: 52, padding: "0 18px", borderRadius: 999 }}
+											/>
+										</div>
 										<button
 											className="p-btn"
 											type="button"

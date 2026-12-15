@@ -16,10 +16,9 @@ import { ORDER_COMPLETE_PATH } from "../lib/checkout/shared";
 import { loadStoreName } from "../custom/layout/store-name.functions";
 import { loadOrigin } from "../custom/layout/link-preview.functions";
 import { LINK_PREVIEW } from "../custom/link-preview";
-import { testConnection } from "../lib/firebase";
 import { setFirestoreCategoriesCache } from "../shop/categories";
 import { setFirestoreCatalogCache } from "../shop/dev-catalog";
-import { fetchFirestoreCategories, fetchFirestorePieces, trackStoreMetric } from "../shop/firestore-store";
+import { fetchSupabaseCategories, fetchSupabasePieces, trackStoreMetric } from "../shop/supabase-store";
 // shop: the store's look, header, footer and bag.
 import { FONT_PRELOADS, SHOP_STYLES } from "../shop/styles";
 import { Bag } from "../shop/ui/Bag";
@@ -74,11 +73,48 @@ class AppErrorBoundary extends Component<
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+	const storeSchema = {
+		"@context": "https://schema.org",
+		"@type": "SportingGoodsStore",
+		"name": "Victory Sports Hub UG",
+		"image": "https://victorysports.netlify.app/brand/logo.png",
+		"telephone": "+256 744 899208",
+		"email": "dateflow2.0@gmail.com",
+		"url": "https://victorysports.netlify.app",
+		"priceRange": "UGX 60000 - 350000",
+		"address": {
+			"@type": "PostalAddress",
+			"streetAddress": "Shop A2-144, Arua Park Plaza, Ben Kiwanuka Street",
+			"addressLocality": "Kampala",
+			"addressRegion": "Central Region",
+			"addressCountry": "UG",
+		},
+		"geo": {
+			"@type": "GeoCoordinates",
+			"latitude": 0.31628,
+			"longitude": 32.58219,
+		},
+		"openingHoursSpecification": [
+			{
+				"@type": "OpeningHoursSpecification",
+				"dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+				"opens": "08:00",
+				"closes": "20:00",
+			},
+		],
+		"areaServed": ["Kampala", "Wakiso", "Entebbe", "Mukono", "Uganda"],
+		"paymentAccepted": "Cash, Mobile Money (MTN, Airtel), Visa, Mastercard",
+	};
+
 	return (
 		<html lang="en" suppressHydrationWarning>
 			<head>
 				<HeadContent />
 				<style>{themeCss}</style>
+				<script
+					type="application/ld+json"
+					dangerouslySetInnerHTML={{ __html: JSON.stringify(storeSchema) }}
+				/>
 			</head>
 			{/* Scripts belongs inside body: as a sibling of body the browser moves
 			    it on parse, and the relocated nodes no longer match hydration. */}
@@ -113,25 +149,23 @@ function RootLayout() {
 	useEffect(() => {
 		if (typeof window === "undefined") return;
 
-		// Defer remote Firebase catalog/category sync briefly so first paint & rack animation stay instant.
 		const syncTimer = window.setTimeout(() => {
-			void testConnection();
 			if (!window.location.pathname.startsWith("/admin")) {
 				void trackStoreMetric("views");
 			}
-			void fetchFirestorePieces()
+			void fetchSupabasePieces()
 				.then((pieces) => {
 					setFirestoreCatalogCache(pieces);
 				})
 				.catch((err) => {
-					console.warn("Firestore initial catalog sync skipped:", err);
+					console.warn("Supabase initial catalog sync skipped:", err);
 				});
-			void fetchFirestoreCategories()
+			void fetchSupabaseCategories()
 				.then((cats) => {
 					setFirestoreCategoriesCache(cats);
 				})
 				.catch((err) => {
-					console.warn("Firestore initial categories sync skipped:", err);
+					console.warn("Supabase initial categories sync skipped:", err);
 				});
 		}, 120);
 
@@ -226,6 +260,7 @@ export const Route = createRootRoute({
 			{ name: "apple-mobile-web-app-title", content: loaderData?.storeName ?? "Victory Sports" },
 			// dropship: the business's name, not "Store".
 			{ title: loaderData?.storeName ?? "Store" },
+			{ name: "description", content: LINK_PREVIEW.description },
 			// dropship: the link preview (src/custom/link-preview.ts).
 			{ property: "og:type", content: "website" },
 			{ property: "og:site_name", content: loaderData?.storeName ?? "Store" },
@@ -233,10 +268,16 @@ export const Route = createRootRoute({
 			{ property: "og:description", content: LINK_PREVIEW.description },
 			{ property: "og:image", content: `${loaderData?.origin ?? ""}${LINK_PREVIEW.image}` },
 			{ name: "twitter:card", content: "summary_large_image" },
+			{ name: "twitter:title", content: loaderData?.storeName ?? "Victory Sports Hub UG" },
+			{ name: "twitter:description", content: LINK_PREVIEW.description },
+			{ name: "twitter:image", content: `${loaderData?.origin ?? ""}${LINK_PREVIEW.image}` },
 		],
 		links: [
 			{ rel: "stylesheet", href: styles },
 			{ rel: "manifest", href: "/manifest.json" },
+			{ rel: "canonical", href: loaderData?.origin || "https://victorysports.netlify.app" },
+			{ rel: "alternate", type: "text/plain", href: "/llms.txt" },
+			{ rel: "sitemap", type: "application/xml", href: "/sitemap.xml" },
 			// shop: the storefront's fonts, served from the store (src/shop/styles.ts).
 			...FONT_PRELOADS.map((href) => ({ rel: "preload", href, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const })),
 			// shop: the logo's mark as the tab and home-screen icon (public/brand/).

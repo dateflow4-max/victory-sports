@@ -292,16 +292,8 @@ export function EngagementPrompts(props: {
 					onClick={markReviewed}
 				>
 					<div className="vp-modal" onClick={(e) => e.stopPropagation()}>
-						<button
-							type="button"
-							className="vp-modal-close-x"
-							onClick={markReviewed}
-							aria-label="Close"
-						>
-							✕
-						</button>
 						<div className="vp-modal-icon">
-							<svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+							<svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
 								<path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" fill="#4285F4"/>
 								<path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.95H1.18v3.15C3.17 21.31 7.27 24 12 24z" fill="#34A853"/>
 								<path d="M5.28 14.25c-.24-.72-.38-1.49-.38-2.25s.14-1.53.38-2.25V6.6H1.18C.43 8.13 0 9.87 0 12s.43 3.87 1.18 5.4l4.1-3.15z" fill="#FBBC05"/>
@@ -309,7 +301,6 @@ export function EngagementPrompts(props: {
 							</svg>
 						</div>
 						<h2>Rate Us on Google</h2>
-						<p>Enjoying {VICTORY_PROFILE.businessName}? Leave a 5-star rating on Google to support our store.</p>
 						<div className="vp-stars" aria-label="5 star rating">
 							{[1, 2, 3, 4, 5].map((star) => (
 								<button

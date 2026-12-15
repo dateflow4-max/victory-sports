@@ -8,10 +8,10 @@ import {
 	type StoreCategory,
 } from "../../shop/categories";
 import {
-	deleteFirestoreCategory,
-	fetchFirestoreCategories,
-	upsertFirestoreCategory,
-} from "../../shop/firestore-store";
+	deleteSupabaseCategory,
+	fetchSupabaseCategories,
+	upsertSupabaseCategory,
+} from "../../shop/supabase-store";
 
 export function CategoriesTab() {
 	const [categories, setCategories] = useState<StoreCategory[]>(DEFAULT_CATEGORIES);
@@ -24,7 +24,7 @@ export function CategoriesTab() {
 	useEffect(() => {
 		let live = true;
 		setCategories(loadStoreCategories());
-		void fetchFirestoreCategories()
+		void fetchSupabaseCategories()
 			.then((cats) => {
 				if (!live || cats.length === 0) return;
 				setFirestoreCategoriesCache(cats);
@@ -52,15 +52,15 @@ export function CategoriesTab() {
 		setErr(null);
 		setMsg(null);
 		try {
-			await upsertFirestoreCategory({ id, label, isDefault: false }, categories.length + 10);
+			await upsertSupabaseCategory({ id, label, isDefault: false }, categories.length + 10);
 			const updated = addStoreCategory(id, label);
 			setCategories(updated);
 			setNewId("");
 			setNewLabel("");
-			setMsg(`Category "${label}" saved to Firebase and added to storefront filters.`);
+			setMsg(`Category "${label}" saved to Supabase and added to storefront filters.`);
 			setTimeout(() => setMsg(null), 3500);
 		} catch (error) {
-			setErr(error instanceof Error ? error.message : "Could not save category to Firebase.");
+			setErr(error instanceof Error ? error.message : "Could not save category to Supabase.");
 		} finally {
 			setBusy(false);
 		}
@@ -73,13 +73,13 @@ export function CategoriesTab() {
 		setErr(null);
 		setMsg(null);
 		try {
-			await deleteFirestoreCategory(id);
+			await deleteSupabaseCategory(id);
 			const updated = removeStoreCategory(id);
 			setCategories(updated);
-			setMsg(`Category "${label}" removed from Firebase.`);
+			setMsg(`Category "${label}" removed from Supabase.`);
 			setTimeout(() => setMsg(null), 3500);
 		} catch (error) {
-			setErr(error instanceof Error ? error.message : "Could not remove category from Firebase.");
+			setErr(error instanceof Error ? error.message : "Could not remove category from Supabase.");
 		} finally {
 			setBusy(false);
 		}

@@ -4,5 +4,5 @@
 // public/brand/og.jpg (1200x630) and this line with the owner's own.
 export const LINK_PREVIEW = {
 	image: "/brand/og.jpg",
-	description: "One of one vintage. New rack every Friday.",
+	description: "Authentic football club jerseys, custom kits, boots & match gear in Kampala. Shop A2-144, Arua Park Plaza.",
 };

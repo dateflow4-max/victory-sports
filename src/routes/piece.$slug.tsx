@@ -44,7 +44,40 @@ export const Route = createFileRoute("/piece/$slug")({
 function PieceRoute() {
 	useWarmCheckout();
 	const { data, slug } = Route.useLoaderData();
-	return <PiecePage data={data} slug={slug} />;
+	const piece = data.pieces.find((entry) => entry.slug === slug || entry.id === slug);
+	const productSchema = piece
+		? {
+				"@context": "https://schema.org",
+				"@type": "Product",
+				name: piece.title,
+				image: piece.front ? [piece.front] : [],
+				description: piece.details || piece.title,
+				sku: piece.slug,
+				offers: {
+					"@type": "Offer",
+					price: piece.price?.units ?? 0,
+					priceCurrency: "UGX",
+					availability: piece.available ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+					url: `https://victorysports.netlify.app/piece/${piece.slug}`,
+					seller: {
+						"@type": "Organization",
+						name: "Victory Sports Hub UG",
+					},
+				},
+			}
+		: null;
+
+	return (
+		<>
+			{productSchema ? (
+				<script
+					type="application/ld+json"
+					dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+				/>
+			) : null}
+			<PiecePage data={data} slug={slug} />
+		</>
+	);
 }
 
 // A piece the store couldn't read right now is offered again, never shown

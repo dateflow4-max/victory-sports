@@ -5,11 +5,10 @@ import {
 	Wallet,
 } from "@whop/elements-react";
 import { useCallback, useEffect, useState } from "react";
-import firebaseConfig from "../../../firebase-applet-config.json";
 import { STORE_CONFIG } from "../../custom/store.config";
 import { type CustomOrderRecord, fetchAllCustomOrders } from "../../shop/custom-orders";
 import { listAllCatalogPieces } from "../../shop/dev-catalog";
-import { type DailyAnalyticsRow, fetchFirestoreAnalytics } from "../../shop/firestore-store";
+import { type DailyAnalyticsRow, fetchSupabaseAnalytics } from "../../shop/supabase-store";
 import { storeSendsOrders } from "../order-sender";
 import { hubCall, useElementToken } from "./hub-client";
 import { HubElements } from "./HubElements";
@@ -61,12 +60,12 @@ function StoreAnalyticsDashboard(props: { liveOrders?: CustomOrderRecord[] }) {
 				props.liveOrders && props.liveOrders.length > 0
 					? Promise.resolve(props.liveOrders)
 					: fetchAllCustomOrders(),
-				fetchFirestoreAnalytics(14),
+				fetchSupabaseAnalytics(14),
 			]);
 			setFetchedOrders(ordersList);
 			setDaily(stats);
 		} catch (err) {
-			setError(err instanceof Error ? err.message : "Could not load Firebase analytics.");
+			setError(err instanceof Error ? err.message : "Could not load Supabase analytics.");
 		} finally {
 			setLoading(false);
 		}
@@ -209,8 +208,8 @@ function StoreAnalyticsDashboard(props: { liveOrders?: CustomOrderRecord[] }) {
 			<section className="ad-card">
 				<div className="ad-row ad-between" style={{ marginBottom: 10 }}>
 					<h2>Top Ordered Pieces</h2>
-					<span className="ad-badge" data-tone={firebaseConfig.measurementId ? "good" : undefined}>
-						{firebaseConfig.measurementId ? "Google Analytics Active" : "Firestore Metrics Active"}
+					<span className="ad-badge" data-tone="good">
+						Supabase Metrics Active
 					</span>
 				</div>
 				{topItems.length === 0 ? (
