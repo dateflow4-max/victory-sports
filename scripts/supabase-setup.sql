@@ -1,0 +1,162 @@
+-- Victory Sports Hub — Supabase Database Setup
+-- Run this entire script in your Supabase project's SQL Editor.
+-- Dashboard → SQL Editor → New Query → paste → Run
+
+-- ─── 1. Products / Pieces ────────────────────────────────────────────────────
+create table if not exists pieces (
+  slug          text primary key,
+  title         text not null,
+  category      text not null default 'jersey',
+  era           text,
+  condition     text,
+  size          text,
+  pit_to_pit    text,
+  length        text,
+  waist         text,
+  inseam        text,
+  price_ugx     numeric not null default 0,
+  sold          boolean not null default false,
+  description   text,
+  photos        jsonb not null default '[]'::jsonb,
+  show_on_rack  boolean not null default true,
+  hidden        boolean not null default false,
+  sort          integer not null default 100,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
+-- ─── 2. Categories ───────────────────────────────────────────────────────────
+create table if not exists categories (
+  id         text primary key,
+  label      text not null,
+  is_default boolean not null default false,
+  sort       integer not null default 50
+);
+
+-- Seed default categories (safe to run multiple times)
+insert into categories (id, label, is_default, sort) values
+  ('all',      'All',              true,  0),
+  ('jersey',   'Jerseys',          true, 10),
+  ('retro',    'Retro Kits',       true, 20),
+  ('gear',     'Match Gear',       true, 30),
+  ('footwear', 'Boots & Footwear', true, 40),
+  ('pants',    'Shorts & Pants',   true, 50)
+on conflict (id) do nothing;
+
+-- ─── 3. Gallery ──────────────────────────────────────────────────────────────
+create table if not exists gallery (
+  id         text primary key,
+  title      text not null,
+  caption    text,
+  src        text not null,
+  area       text default 'Showroom',
+  created_at timestamptz not null default now()
+);
+
+-- ─── 4. Orders ───────────────────────────────────────────────────────────────
+create table if not exists orders (
+  id               text primary key,
+  status           text not null default 'pending',
+  customer_name    text not null,
+  customer_phone   text not null,
+  customer_email   text,
+  fulfillment      text not null default 'delivery',
+  total_ugx        numeric not null default 0,
+  currency         text not null default 'ugx',
+  items            jsonb not null default '[]'::jsonb,
+  delivery_street  text,
+  delivery_city    text,
+  delivery_landmark text,
+  delivery_notes   text,
+  maps_url         text,
+  lat              numeric,
+  lng              numeric,
+  promo_code       text,
+  payment_method   text,
+  payment_reference text,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+
+-- ─── 5. Analytics ────────────────────────────────────────────────────────────
+create table if not exists analytics (
+  date        date primary key,
+  views       integer not null default 0,
+  bag_adds    integer not null default 0,
+  checkouts   integer not null default 0,
+  orders      integer not null default 0,
+  updated_at  timestamptz not null default now()
+);
+
+-- ─── 6. Promo Codes ──────────────────────────────────────────────────────────
+create table if not exists promo_codes (
+  code              text primary key,
+  type              text not null default 'percentage', -- 'percentage' | 'fixed'
+  value             numeric not null,
+  min_order_ugx     numeric,
+  max_uses_total    integer,
+  max_uses_per_user integer not null default 1,
+  expires_at        timestamptz,
+  active            boolean not null default true,
+  uses_count        integer not null default 0,
+  description       text,
+  created_at        timestamptz not null default now()
+);
+
+-- Seed welcome code (10% off, unlimited, 1 per customer — edit as needed)
+insert into promo_codes
+  (code, type, value, max_uses_per_user, active, description)
+values
+  ('WELCOME10', 'percentage', 10, 1, true, 'Welcome discount for new customers')
+on conflict (code) do nothing;
+
+-- ─── 7. Row Level Security ───────────────────────────────────────────────────
+-- Enable RLS on every table
+alter table pieces       enable row level security;
+alter table categories   enable row level security;
+alter table gallery      enable row level security;
+alter table orders       enable row level security;
+alter table analytics    enable row level security;
+alter table promo_codes  enable row level security;
+
+-- Public read policies (storefront reads without auth)
+create policy if not exists "Public read pieces"
+  on pieces for select using (true);
+
+create policy if not exists "Public read categories"
+  on categories for select using (true);
+
+create policy if not exists "Public read gallery"
+  on gallery for select using (true);
+
+create policy if not exists "Public read promo_codes"
+  on promo_codes for select using (true);
+
+-- Public write policies (anon key allowed — owner admin is password-gated client-side)
+create policy if not exists "Anon insert orders"
+  on orders for insert with check (true);
+
+create policy if not exists "Anon update orders"
+  on orders for update using (true) with check (true);
+
+create policy if not exists "Anon select orders"
+  on orders for select using (true);
+
+create policy if not exists "Anon upsert pieces"
+  on pieces for all using (true) with check (true);
+
+create policy if not exists "Anon upsert categories"
+  on categories for all using (true) with check (true);
+
+create policy if not exists "Anon upsert gallery"
+  on gallery for all using (true) with check (true);
+
+create policy if not exists "Anon upsert analytics"
+  on analytics for all using (true) with check (true);
+
+create policy if not exists "Anon manage promo_codes"
+  on promo_codes for all using (true) with check (true);
+
+-- ─── 8. Realtime for orders ───────────────────────────────────────────────────
+-- Enable realtime on the orders table (run once)
+alter publication supabase_realtime add table orders;

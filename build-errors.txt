@@ -1,0 +1,15 @@
+$ NETLIFY=true node scripts/guard.mjs && node scripts/sync-products.js && NETLIFY=true vite build
+(node:16844) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[33m[plugin builtin:vite-reporter] [33;1m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[0m[39m
+[33m[33m[PLUGIN_TIMINGS] [0mJavaScript callbacks ran for 5.1s of this 5.7s build (89%).
+3 callbacks are listed without a time. Their calls overlapped, so the time inside one call includes work from other calls. To find their cost, profile the build with `node --cpu-prof`:
+  - plugin tanstack-start-core:import-protection resolveId (1233 calls)
+  - plugin vite:css-post renderChunk (57 calls)
+  - plugin tanstack-start-core::server-fn:client transform (27 calls)
+See https://rolldown.rs/reference/InputOptions.checks#bundlertimings for more details.
+[39m

@@ -1,0 +1,47 @@
+===========================================================
+NETLIFY ENVIRONMENT VARIABLES — Victory Sports Hub
+===========================================================
+Paste each of these into Netlify:
+  Site → Site configuration → Environment variables → Add a variable
+
+-----------------------------------------------------------
+REQUIRED — Add both of these or the app falls back to demo data
+-----------------------------------------------------------
+
+Key:    VITE_SUPABASE_URL
+Value:  https://YOUR-PROJECT-ID.supabase.co
+
+Key:    VITE_SUPABASE_ANON_KEY
+Value:  eyJhbGci... (your Supabase anon/public key)
+
+-----------------------------------------------------------
+HOW TO FIND THESE VALUES
+-----------------------------------------------------------
+1. Go to https://supabase.com and open your project.
+2. Click "Project Settings" (gear icon, left sidebar).
+3. Click "API" in the sub-menu.
+4. Under "Project URL" — copy the full URL.
+5. Under "Project API keys" → anon / public — copy that key.
+
+-----------------------------------------------------------
+NETLIFY STEPS
+-----------------------------------------------------------
+1. Push your code to GitHub (or drag-drop the dist/ folder).
+2. Go to https://app.netlify.com and click "Add new site".
+3. Connect your GitHub repo (or use "Deploy manually").
+4. Build settings are already in netlify.toml:
+     Build command:   npm run build
+     Publish dir:     dist/client
+     Functions dir:   netlify/functions
+5. Under "Site configuration" → "Environment variables":
+   Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.
+6. Click "Deploy site".
+
+-----------------------------------------------------------
+AFTER DEPLOY
+-----------------------------------------------------------
+- Your live site will be at: https://YOUR-SITE-NAME.netlify.app
+- Add a custom domain: Netlify → Domain management → Add domain
+- SSL is automatic (free).
+
+===========================================================
