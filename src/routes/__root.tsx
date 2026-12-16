@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useCartStore } from "../lib/cart";
+import { useWishlistStore } from "../lib/wishlist";
 import { locatedOrUnknown } from "../lib/checkout/countries";
 import { buyerCountry } from "../lib/checkout/order.server";
 import { ORDER_COMPLETE_PATH } from "../lib/checkout/shared";
@@ -144,6 +145,7 @@ function RootLayout() {
 
 	useEffect(() => {
 		void useCartStore.persist.rehydrate();
+		void useWishlistStore.persist.rehydrate();
 	}, []);
 
 	useEffect(() => {

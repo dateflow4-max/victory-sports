@@ -57,7 +57,7 @@ export const useWishlistStore = create<WishlistState>()(
 		{
 			name: WISHLIST_KEY,
 			storage: createJSONStorage(() => localStorage),
-			skipHydration: false,
+			skipHydration: true,
 		},
 	),
 );

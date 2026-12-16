@@ -2,9 +2,25 @@
  * Seed all products from data/products.json into Supabase.
  * Run once: node scripts/seed-supabase.mjs
  */
+import { readFileSync } from "fs";
+import { resolve } from "path";
 
-const SUPABASE_URL = "https://tjorheqhbskjxyksnmtf.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRqb3JoZXFoYnNranh5a3NubXRmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNzEzNTQsImV4cCI6MjExMjk0NzM1NH0.8VKYFaMgK3NY0QVl0rRp1HILpN8J7odgejZRYzfXxt4";
+// Load .env file
+try {
+  const env = readFileSync(resolve(process.cwd(), ".env"), "utf8");
+  for (const line of env.split("\n")) {
+    const [k, ...v] = line.split("=");
+    if (k && v.length) process.env[k.trim()] = v.join("=").trim();
+  }
+} catch { /* no .env file */ }
+
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || "";
+const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY || "";
+
+if (!SUPABASE_URL || !SUPABASE_KEY) {
+  console.error("Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your .env file first.");
+  process.exit(1);
+}
 
 // All 12 products — merged from dev-catalog.ts and data/products.json
 const pieces = [

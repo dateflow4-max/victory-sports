@@ -69,7 +69,7 @@ export function AdminFrame(props: {
 				<div className="ad-row ad-between" style={{ width: "100%" }}>
 					<div className="ad-row" style={{ gap: 10 }}>
 						<h1>Victory Sports Admin</h1>
-						<span className="ad-badge" data-tone="good">Firebase Live</span>
+						<span className="ad-badge" data-tone="good">Supabase Live</span>
 					</div>
 					<a href="/" className="ad-button ad-button-sm" data-kind="quiet">
 						← View Storefront
