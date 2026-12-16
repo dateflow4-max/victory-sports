@@ -174,3 +174,46 @@ create policy "Anon manage promo_codes"
 
 -- ─── 8. Realtime for orders ──────────────────────────────────────────────────
 alter publication supabase_realtime add table orders;
+
+-- ─── 9. Storage Buckets ──────────────────────────────────────────────────────
+-- Creates the two public buckets used for product + gallery image uploads.
+-- Safe to run multiple times (insert ... on conflict do nothing).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values
+  ('pieces',  'pieces',  true, 10485760, array['image/jpeg','image/png','image/webp','image/gif']),
+  ('gallery', 'gallery', true, 10485760, array['image/jpeg','image/png','image/webp','image/gif'])
+on conflict (id) do nothing;
+
+-- Allow anyone to read files in both buckets (public CDN access)
+do $$ begin
+  drop policy if exists "Public read pieces storage"  on storage.objects;
+  drop policy if exists "Public read gallery storage" on storage.objects;
+  drop policy if exists "Anon upload pieces"          on storage.objects;
+  drop policy if exists "Anon upload gallery"         on storage.objects;
+  drop policy if exists "Anon delete pieces"          on storage.objects;
+  drop policy if exists "Anon delete gallery"         on storage.objects;
+end $$;
+
+create policy "Public read pieces storage"
+  on storage.objects for select
+  using (bucket_id = 'pieces');
+
+create policy "Public read gallery storage"
+  on storage.objects for select
+  using (bucket_id = 'gallery');
+
+create policy "Anon upload pieces"
+  on storage.objects for insert
+  with check (bucket_id = 'pieces');
+
+create policy "Anon upload gallery"
+  on storage.objects for insert
+  with check (bucket_id = 'gallery');
+
+create policy "Anon delete pieces"
+  on storage.objects for delete
+  using (bucket_id = 'pieces');
+
+create policy "Anon delete gallery"
+  on storage.objects for delete
+  using (bucket_id = 'gallery');

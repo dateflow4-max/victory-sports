@@ -95,45 +95,39 @@ export function isVideoUrl(src: string): boolean {
 	);
 }
 
-let storageDisabledInSession = false;
-
+// ─── Supabase Storage upload (replaces Firebase Storage) ───────────────────
+// Images go to the "pieces" or "gallery" bucket in your Supabase project.
+// Both buckets must be set to Public in the Supabase dashboard.
 export async function uploadMediaToFirebase(
 	file: File,
 	folder: "pieces" | "gallery" = "pieces",
 ): Promise<string> {
-	if (storageDisabledInSession) {
-		throw new Error("Firebase Storage unavailable in current session.");
+	// Import supabase lazily so this file stays usable even without Supabase configured
+	const { supabase, isSupabaseConfigured } = await import("./supabase");
+	if (!isSupabaseConfigured) {
+		throw new Error("Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.");
 	}
+
 	const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
 	const base = file.name
 		.replace(/\.[^.]+$/, "")
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, "-")
 		.slice(0, 40) || "media";
-	const path = `${folder}/${Date.now()}-${base}.${ext || "bin"}`;
-	const storageRef = ref(storage, path);
+	const path = `${Date.now()}-${base}.${ext || "bin"}`;
 
-	const uploadTask = (async () => {
-		const snap = await uploadBytes(storageRef, file, {
-			contentType: file.type || undefined,
-			cacheControl: "public, max-age=31536000",
+	const { data, error } = await supabase.storage
+		.from(folder)
+		.upload(path, file, {
+			contentType: file.type || "application/octet-stream",
+			cacheControl: "31536000",
+			upsert: false,
 		});
-		return getDownloadURL(snap.ref);
-	})();
 
-	const timeout = new Promise<never>((_, reject) => {
-		setTimeout(
-			() => reject(new Error("Firebase Storage upload timed out.")),
-			2_500,
-		);
-	});
+	if (error) throw new Error(`Upload failed: ${error.message}`);
 
-	try {
-		return await Promise.race([uploadTask, timeout]);
-	} catch (err) {
-		storageDisabledInSession = true;
-		throw err;
-	}
+	const { data: urlData } = supabase.storage.from(folder).getPublicUrl(data.path);
+	return urlData.publicUrl;
 }
 
 export function handleFirestoreError(
